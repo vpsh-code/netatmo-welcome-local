@@ -137,3 +137,55 @@ DeepFilterNet plugin, runs on a synthetic signal inside the image.
 Not met: the 25,000,000-byte application payload. go2rtc (15.09 MB) plus the
 audio plugin (11.05 MB) already exceed it. The model is not reduced to meet the
 target. Open: slim go2rtc further, or redefine the target as image size.
+
+## Full-feature runtime experiment
+
+The compact build keeps the same model, H.264 passthrough and Opus audio.
+The plugin reads aligned immutable weights directly from the shared library.
+The optimized dot products retain the existing accumulation order. x86-64
+checks CPU support at runtime. Apple Silicon uses NEON.
+
+### Build and verify
+
+Use a private working copy of the compact Linux AMD64 runtime tree. The
+following commands replace the plugin and Opus library in that copy.
+The FFmpeg binary and glibc runtime must already be present. The image
+does not need Python, a shell, or a host installation of the media tools.
+
+```sh
+set -eu
+: "${ROOTFS:?set ROOTFS to a disposable runtime copy}"
+cargo build --release --locked
+scripts/build-go2rtc.sh linux amd64 "$PWD/target/go2rtc"
+build/ffmpeg/build-opus-linux.sh "$ROOTFS/lib/x86_64-linux-gnu"
+WELCOME_RUNTIME_ROOTFS="$ROOTFS" scripts/build-df-plugin.sh \
+  "$ROOTFS/opt/netatmo-welcome-local/libdeep_filter_ladspa.so"
+scripts/package-compact.sh welcome-local:trial target/release/netatmo-local \
+  target/go2rtc "$ROOTFS/usr/bin/ffmpeg" "$ROOTFS"
+```
+
+The packaging check exercises the plugin and encoder offline under the
+image's unprivileged user. Compare the filter against a reference build
+with `python3 tests/audio-parity.py FFMPEG OLD_PLUGIN NEW_PLUGIN`.
+The Mac workflow runs this on synthetic audio and reports installed bytes,
+CPU time and peak resident memory. Test branches cannot publish releases.
+
+### Local relay check
+
+Run only on the Linux relay host with a trusted, locally built image.
+Use loopback ports for the Welcome go2rtc API and RTSP listener. The test
+needs the checkout, Docker CLI, Python 3 and FFprobe on the test host.
+
+```sh
+python3 tests/relay-check.py "$API_PORT" "$RTSP_PORT" \
+  "$(docker image inspect --format '{{.Id}}' welcome-local:trial)"
+```
+
+The test requires existing consumers on all feeds. It attaches a six-second
+FFmpeg reader to each active raw stream in turn. It uses host networking
+to reach loopback, drops all capabilities, mounts no production volume,
+and pipes the candidate output to FFprobe. After each trial it checks
+the inventory and decodes all original feeds, including on trial failure.
+A failed check stops further trials. Production services stay running.
+This tests the media path. Camera pairing, direct camera negotiation,
+visual quality and display latency need separate acceptance.
