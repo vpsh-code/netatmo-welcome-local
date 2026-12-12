@@ -2,7 +2,7 @@
 
 <img src="assets/welcome-icon.svg" width="72" align="right" alt="">
 
-**Watch your Netatmo Welcome camera on your own computer. 🏠 No account. ☁️ No cloud. 📱 No phone app.**
+**Watch your Netatmo Welcome camera on your own computer. ⚡ Near real-time. 🔊 Cleaner sound. 🏠 No account, no cloud, no phone app.**
 
 <sub>Unofficial and independent, not affiliated with Netatmo or Legrand. Early preview, tested on one camera model (Welcome, NSC01).</sub>
 
@@ -15,6 +15,15 @@ The official app reaches the camera through the vendor's servers. When that rout
 ![Welcome Local connects your computer straight to the camera](docs/images/solution.svg)
 
 The camera already speaks a local protocol (HomeKit). Welcome Local uses it. **Nothing leaves your home.**
+
+## ✨ More than local
+
+![A short path from camera to screen, and audio before and after noise removal](docs/images/benefits.svg)
+
+- ⚡ **Near real-time.** Video comes straight from the camera and is not re-encoded. A network cable works best; Wi-Fi can occasionally stutter. <sub>Judged by eye; delay is not yet measured.</sub>
+- 🔊 **Cleaner sound.** [DeepFilterNet](https://github.com/Rikorose/DeepFilterNet) removes camera hiss and background noise, and quiet sounds are boosted. It is made for voices, so it may also soften other sounds: **Original** is one click away.
+- 🪶 **Light.** About 20 MB to download (Linux). One 1080p camera used about 11% of one CPU core in a [synthetic test](docs/releases/0.1.24-preview.md).
+- 🔌 **Fits your setup.** Feeds [Frigate](#-use-it-with-frigate) and, experimentally, [Apple Home](#-add-a-camera-to-apple-home).
 
 ## 🚀 Start
 
