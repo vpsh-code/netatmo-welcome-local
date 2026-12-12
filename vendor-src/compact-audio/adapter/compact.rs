@@ -1,32 +1,31 @@
 
 use df::{DFState, post_filter};
 use num_complex::Complex32;
-use std::sync::OnceLock;
+
 use ndarray::{ArrayView2, ArrayViewMut2};
 
 include!("compact_graph.rs.inc");
 
-static WEIGHTS: OnceLock<[Arc<Vec<u32>>; 3]> =
-    OnceLock::new();
+// C reads floats at word-aligned offsets. Keep one file-backed copy
+// across streams, with alignment guaranteed by the wrapper.
+#[cfg(not(target_endian = "little"))]
+compile_error!("compact model requires little-endian weights");
 
-pub fn embedded_weights() -> &'static [Arc<Vec<u32>>; 3] {
-    WEIGHTS.get_or_init(|| {
-        assert!(cfg!(target_endian = "little"));
+#[repr(C, align(4))]
+struct Aligned<const N: usize>([u8; N]);
 
-        fn convert(bytes: &[u8]) -> Arc<Vec<u32>> {
-            assert_eq!(bytes.len() % 4, 0);
-            Arc::new(bytes.chunks_exact(4)
-                .map(|x| u32::from_le_bytes(x.try_into().unwrap()))
-                .collect())
-        }
-
-        [
-            convert(include_bytes!("enc.bin")),
-            convert(include_bytes!("erb_dec.bin")),
-            convert(include_bytes!("df_dec.bin")),
-        ]
-    })
+macro_rules! model {
+    ($path:literal) => {{
+        static DATA: Aligned<{ include_bytes!($path).len() }> =
+            Aligned(*include_bytes!($path));
+        &DATA.0[..]
+    }};
 }
+
+pub fn embedded_weights() -> [&'static [u8]; 3] {
+    [model!("enc.bin"), model!("erb_dec.bin"), model!("df_dec.bin")]
+}
+
 pub struct Processor {
     pub sr: usize,
     pub hop_size: usize,
@@ -49,7 +48,7 @@ pub struct Processor {
 }
 
 impl Processor {
-    pub fn new(weights: &[Arc<Vec<u32>>; 3]) -> Self {
+    pub fn new(weights: [&'static [u8]; 3]) -> Self {
         let mut dsp = DFState::new(48000, 960, 480, 32, 2);
         dsp.init_norm_states(96);
 
@@ -62,9 +61,9 @@ impl Processor {
             atten_lim: 0.,
             pf_beta: 0.,
             dsp,
-            enc: Enc::new(weights[0].clone()),
-            erb: ErbDec::new(weights[1].clone()),
-            deep: DfDec::new(weights[2].clone()),
+            enc: Enc::new(weights[0]),
+            erb: ErbDec::new(weights[1]),
+            deep: DfDec::new(weights[2]),
             history: [[Complex32::default(); 481]; 5],
             spec: [Complex32::default(); 481],
             erb_features: [0.; 32],
