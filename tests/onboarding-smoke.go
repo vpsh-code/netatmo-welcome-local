@@ -72,9 +72,9 @@ func main() {
 	request(origin, token, "GET", "/api/state", origin, nil, 200, &current)
 	check(current.Running && len(current.Cameras) == 0, "Test requires a fresh running instance")
 	request(origin, token, "POST", "/api/discover", "http://example.invalid", struct{}{}, 403, nil)
-	for _, path := range []string{"/api/bluetooth", "/api/usb"} {
-		request(origin, token, "POST", path, origin, struct{}{}, 404, nil)
-	}
+	// Bluetooth setup exists but has no helper in this container; USB is not built.
+	request(origin, token, "POST", "/api/bluetooth", origin, struct{}{}, 409, nil)
+	request(origin, token, "POST", "/api/usb", origin, struct{}{}, 404, nil)
 	var discovery struct{ Cameras []camera }
 	request(origin, token, "POST", "/api/discover", origin, struct{}{}, 200, &discovery)
 	var fixture camera

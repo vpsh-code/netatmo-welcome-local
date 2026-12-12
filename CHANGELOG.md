@@ -6,6 +6,10 @@
 
 ## Unreleased
 
+- Apple Home snapshots (the camera picture in the Home app) now work: the compact FFmpeg could not read the keyframe from stdin, had no raw H.264 reader and no JPEG encoder. Checked on a real camera frame; 0.1.24-preview fails the same test.
+- Smaller, specialized build (Linux image 37,628,857 → 35,528,776 installed bytes, −5.6%): FFmpeg keeps only what Welcome uses (−950 KB, enhanced audio bit-identical); the controller uses the smaller ring TLS provider and ASCII-only host names (−923 KB); the unused CA bundle is gone (−222 KB). See docs/OPTIMIZATIONS.md.
+- `check-updates` describes the FFmpeg that is actually shipped (7.1.6 from source).
+- Onboarding smoke test expects the Bluetooth endpoint that now exists (409 without a helper).
 - Apple Home in the page (Linux and Mac): the camera's **Apple Home** panel now has **Add to Apple Home**. It prepares the camera, starts a second supervised engine for the pairing service, checks that only pairing answers on the network port, and shows the QR code. The service comes back after a restart; a camera already added to a Home is refused without stopping anything. Verified end to end on Linux in a container; not yet on a Mac.
 - Apple Home: `./pair.sh --apple all` does every camera with one restart and one QR per camera, skipping cameras already added to a Home. Another camera can be added after the pairing port is published (the Apple service is stopped around the edit and started again). `pair.sh` finds the main app even while the Apple service, which uses the same image, is running.
 - Apple Home: `./pair.sh --apple NAME` adds a paired camera to the iPhone Home app with one command (Linux/Docker): prepares it, asks before opening the pairing port, starts the Apple service, checks from the network side that only pairing answers, and prints the QR code. The QR (`apple-home-qr`) is now computed from the saved setup instead of asking a running service, so it works in setup and published mode; it refuses once a Home has paired. `apple-home-publish` can be run twice safely. The setup ID matches the engine's and the camera's advertised setup hash.

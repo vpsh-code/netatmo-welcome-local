@@ -27,13 +27,13 @@ cd ffmpeg-7.1.6
   --extra-cflags="-I$work/deps/include" --extra-ldflags="-L$work/deps/lib" \
   --disable-ffplay --disable-ffprobe --disable-shared --enable-static --enable-small --enable-network \
   --enable-ffmpeg --enable-indev=lavfi --enable-ladspa --enable-libopus --enable-swresample --enable-swscale \
-  --enable-protocol='file,pipe,tcp,udp,rtp,http' \
-  --enable-demuxer='rtsp,rtp,sdp,wav,aac,mov,mpegts,hls,ogg' \
-  --enable-muxer='rtsp,rtp,ogg,null,wav,mp4,mpegts,adts' \
-  --enable-parser='h264,hevc,opus,aac' \
-  --enable-decoder='h264,hevc,opus,aac,pcm_s16le,pcm_alaw,pcm_mulaw,pcm_u8' \
-  --enable-encoder='libopus,aac,pcm_s16le,pcm_alaw,pcm_mulaw,wrapped_avframe' \
-  --enable-filter='ladspa,aresample,aformat,anull,anullsrc,sine,volume,highpass,alimiter,acompressor,abuffer,abuffersink,scale,fps'
+  --enable-protocol='file,fd,pipe,tcp,udp,rtp' \
+  --enable-demuxer='rtsp,rtp,sdp,wav,mov,h264' \
+  --enable-muxer='rtsp,rtp,null,wav,mjpeg,mpegts' \
+  --enable-parser='h264,opus' \
+  --enable-decoder='h264,opus,pcm_s16le' \
+  --enable-encoder='libopus,mjpeg,pcm_s16le,wrapped_avframe' \
+  --enable-filter='ladspa,aresample,aformat,anull,anullsrc,sine,volume,highpass,alimiter,acompressor,abuffer,abuffersink,buffer,buffersink,format,null,scale,fps'
 make -j"$(sysctl -n hw.ncpu)" >/dev/null
 strip -x ffmpeg
 codesign --force -s - ffmpeg  # stripping invalidates the signature that Apple Silicon requires

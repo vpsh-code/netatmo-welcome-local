@@ -1335,6 +1335,8 @@ fn initialise_with_output(dir: &Path, verbose: bool) -> Result<()> {
     Ok(())
 }
 fn check_updates() -> Result<()> {
+    // The only TLS user; ignore the error if a provider is already installed.
+    let _ = rustls::crypto::ring::default_provider().install_default();
     let a: ureq::Agent = ureq::Agent::config_builder()
         .proxy(None)
         .max_redirects(0)
@@ -1391,7 +1393,7 @@ fn check_updates() -> Result<()> {
         }
     }
     println!(
-        "FFmpeg: pinned Debian package 7:5.1.6-0+deb12u1. Later Debian security fixes are known; check https://security-tracker.debian.org/tracker/ffmpeg for the current supported version. Automated Debian release lookup is not yet implemented."
+        "FFmpeg: 7.1.6 built from source with only the parts Welcome uses (build/ffmpeg/build-compact.sh). Check https://ffmpeg.org/security.html for later fixes. Automated FFmpeg release lookup is not yet implemented."
     );
     println!("No components downloaded or changed.");
     if failed {
