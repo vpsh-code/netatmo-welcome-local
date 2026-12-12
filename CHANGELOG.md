@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.24-preview
+
+- Reduce installed image size and media processing resource use while preserving GUI and CLI workflows, Apple Home, enhanced audio and H.264. See the [0.1.24 preview release notes](docs/releases/0.1.24-preview.md) for measurements and scope.
+
 ## Unreleased
 
 - Apple Home in the page (Linux and Mac): the camera's **Apple Home** panel now has **Add to Apple Home**. It prepares the camera, starts a second supervised engine for the pairing service, checks that only pairing answers on the network port, and shows the QR code. The service comes back after a restart; a camera already added to a Home is refused without stopping anything. Verified end to end on Linux in a container; not yet on a Mac.
