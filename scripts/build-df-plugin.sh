@@ -38,6 +38,17 @@ if "compat/bitflags" not in t:
     t = t.replace("[patch.crates-io]\n", '[patch.crates-io]\nbitflags = { path = "compat/bitflags-0.8.2" }\n', 1)
 open(p, "w").write(t)
 PY
+# The plugin only runs one fixed real FFT size per frame. Without rustfft's SIMD variants the
+# plugin is about 620 KB smaller; CPU time is unchanged (the FFT is a tiny share of the work).
+python3 - "$work/src/libDF/Cargo.toml" <<'PY'
+import sys
+p = sys.argv[1]; t = open(p).read()
+for name, version in (("rustfft", "^6.1.0"), ("realfft", "^3.1.0")):
+    line = f'{name} = "{version}"\n'
+    assert t.count(line) == 1, name
+    t = t.replace(line, f'{name} = {{ version = "{version}", default-features = false }}\n')
+open(p, "w").write(t)
+PY
 
 # The compact C kernels and the three network graphs, as a static library.
 mkdir -p "$work/native"

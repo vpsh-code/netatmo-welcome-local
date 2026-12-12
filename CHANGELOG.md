@@ -8,6 +8,7 @@
 
 - Apple Home snapshots (the camera picture in the Home app) now work: the compact FFmpeg could not read the keyframe from stdin, had no raw H.264 reader and no JPEG encoder. Checked on a real camera frame; 0.1.24-preview fails the same test.
 - Smaller, specialized build (Linux image 37,628,857 → 35,528,776 installed bytes, −5.6%): FFmpeg keeps only what Welcome uses (−950 KB, enhanced audio bit-identical); the controller uses the smaller ring TLS provider and ASCII-only host names (−923 KB); the unused CA bundle is gone (−222 KB). See docs/OPTIMIZATIONS.md.
+- Enhanced-audio filter without the FFT library's SIMD variants (−623 KB; image 34,906,000 bytes, −7.2% in all). On real camera audio 0.12% of samples differ by at most 2 steps (72 dB below the signal); CPU and memory unchanged. Pending a listening check before release.
 - `check-updates` describes the FFmpeg that is actually shipped (7.1.6 from source).
 - Onboarding smoke test expects the Bluetooth endpoint that now exists (409 without a helper).
 - Apple Home in the page (Linux and Mac): the camera's **Apple Home** panel now has **Add to Apple Home**. It prepares the camera, starts a second supervised engine for the pairing service, checks that only pairing answers on the network port, and shows the QR code. The service comes back after a restart; a camera already added to a Home is refused without stopping anything. Verified end to end on Linux in a container; not yet on a Mac.
