@@ -1,4 +1,3 @@
-use std::sync::Arc;
 #[link(name="compact", kind="static")]
 unsafe extern "C" {
 fn enc_size() -> usize;
@@ -16,7 +15,7 @@ i: *const *const f32, o: *const *mut f32);
 }
 struct Enc {
 state: Vec<u64>,
-weights: Arc<Vec<u32>>,
+weights: &'static [u8],
 v_e0: Vec<f32>,
 v_e1: Vec<f32>,
 v_e2: Vec<f32>,
@@ -26,7 +25,7 @@ v_c0: Vec<f32>,
 v_lsnr: Vec<f32>,
 }
 impl Enc {
-fn new(weights: Arc<Vec<u32>>) -> Self {
+fn new(weights: &'static [u8]) -> Self {
 let n = unsafe { enc_size() };
 let mut result = Self {
 state: vec![0; (n+7)/8], weights,
@@ -54,11 +53,11 @@ inputs.as_ptr(), outputs.as_ptr()) };
 }
 struct ErbDec {
 state: Vec<u64>,
-weights: Arc<Vec<u32>>,
+weights: &'static [u8],
 v_m: Vec<f32>,
 }
 impl ErbDec {
-fn new(weights: Arc<Vec<u32>>) -> Self {
+fn new(weights: &'static [u8]) -> Self {
 let n = unsafe { erb_dec_size() };
 let mut result = Self {
 state: vec![0; (n+7)/8], weights,
@@ -83,12 +82,12 @@ inputs.as_ptr(), outputs.as_ptr()) };
 }
 struct DfDec {
 state: Vec<u64>,
-weights: Arc<Vec<u32>>,
+weights: &'static [u8],
 v_coefs: Vec<f32>,
 v_302: Vec<f32>,
 }
 impl DfDec {
-fn new(weights: Arc<Vec<u32>>) -> Self {
+fn new(weights: &'static [u8]) -> Self {
 let n = unsafe { df_dec_size() };
 let mut result = Self {
 state: vec![0; (n+7)/8], weights,

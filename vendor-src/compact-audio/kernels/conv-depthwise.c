@@ -19,24 +19,29 @@ void conv(const float *x,const float *w,const float *bias,float *y,const int *d)
         return;
     }
 
-    if (!trans && cg==1 && og==1 && sx==1) {
+    if (!trans && sx==1) {
         size_t in_plane=(size_t)hi*wi, out_plane=(size_t)ho*wo;
         for (int o=0;o<co;++o) {
             float *out=y+(size_t)o*out_plane;
-            const float *in=x+(size_t)o*in_plane;
+
             for (size_t j=0;j<out_plane;++j) out[j]=bias[o];
-            for (int a=0;a<ho;++a)
+            // Accumulate adjacent outputs together in the same c,i,j order
+            // as the scalar kernel, including grouped decoder convolutions.
+            for (int c=0;c<cg;++c) {
+                const float *in=x+((size_t)(o/og)*cg+c)*in_plane;
+                for (int a=0;a<ho;++a)
                 for (int i=0;i<kh;++i) {
                     int h=a*sy-py+i;
                     if (h<0 || h>=hi) continue;
                     for (int j=0;j<kw;++j) {
                         int begin=px-j>0?px-j:0;
                         int limit=wi+px-j<wo?wi+px-j:wo;
-                        float weight=w[(o*kh+i)*kw+j];
+                        float weight=w[((o*cg+c)*kh+i)*kw+j];
                         for (int b=begin;b<limit;++b)
                             out[a*wo+b]+=weight*in[h*wi+b-px+j];
                     }
                 }
+            }
         }
         return;
     }

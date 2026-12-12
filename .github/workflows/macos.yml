@@ -9,13 +9,13 @@ on:
       publish:
         description: Publish the package as a pre-release on this repository
         type: boolean
-        default: true
+        default: false
       notes:
         description: Release notes
         required: false
         default: "Mac (Apple Silicon) build from source on GitHub's runners."
 permissions:
-  contents: write
+  contents: read
 jobs:
   build:
     strategy:
@@ -84,6 +84,16 @@ jobs:
           print("input rms", i, "enhanced rms", o)
           assert 0 < o < i * 0.9, "the filter did not reduce the noise"
           PY
+      - name: Check synthetic audio against the reference build
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 2a5de2a07e6793c1fba8fc6895e381af39cc5d0f
+          path: reference
+          persist-credentials: false
+      - name: Compare CPU, peak RSS and decoded audio
+        run: |
+          reference/scripts/build-df-plugin.sh "$PWD/reference.dylib"
+          python3 tests/audio-parity.py ffmpeg-out/ffmpeg reference.dylib plugin-out/libdeep_filter_ladspa.dylib
       - name: Build the Bluetooth helper
         run: |
           mkdir -p btout
@@ -93,8 +103,11 @@ jobs:
             -Xlinker -sectcreate -Xlinker __TEXT -Xlinker __info_plist -Xlinker helper-macos/Info.plist
           btout/welcome-bluetooth --selftest
       - name: Package
+        env:
+          VERSION: ${{ inputs.version }}
         run: |
-          v='${{ inputs.version }}'
+          v="$VERSION"
+          [[ "$v" =~ ^[0-9][A-Za-z0-9._-]{0,63}$ ]] || exit 1
           d="welcome-local-$v-macos-${{ matrix.arch }}"
           mkdir -p "$d/bin" "$d/licenses"
           cp target/release/netatmo-local "$d/bin/"
@@ -107,6 +120,7 @@ jobs:
           printf '%s\n' "${{ github.sha }}" > "$d/SOURCE_REVISION"
           chmod 0755 "$d/bin/"*
           for f in "$d/bin/"*; do codesign --force -s - "$f"; done
+          find "$d" -type f -exec stat -f '%z' {} + | awk '{n+=$1} END {print "Installed bytes", n}'
           tar -czf "$d.tar.gz" "$d"
           shasum -a 256 "$d.tar.gz" > "$d.tar.gz.sha256"
           ls -l "$d.tar.gz"; cat "$d.tar.gz.sha256"
@@ -120,9 +134,19 @@ jobs:
           path: |
             welcome-local-*-macos-*.tar.gz
             welcome-local-*-macos-*.tar.gz.sha256
+  publish:
+    if: inputs.publish && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: welcome-local-macos-arm64
       - name: Publish the release
-        if: ${{ inputs.publish }}
         env:
+          GH_REPO: ${{ github.repository }}
           GH_TOKEN: ${{ github.token }}
           NOTES: ${{ inputs.notes }}
           VERSION: ${{ inputs.version }}

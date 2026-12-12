@@ -63,6 +63,58 @@ static float sigmoid(float x)
    FP16 blocks contain 128 bytes and no scale. */
 
 
+#if defined(__x86_64__) && defined(__GNUC__) && !defined(__APPLE__)
+#include <immintrin.h>
+static int fast_dot;
+
+__attribute__((constructor))
+static void detect_fast_dot(void)
+{
+    __builtin_cpu_init();
+    fast_dot = __builtin_cpu_supports("avx2") && __builtin_cpu_supports("f16c");
+}
+
+// Preserve the reference's eight independent sums and final reduction order.
+// Each 6-bit group occupies six bytes, including the last group of a row.
+__attribute__((target("avx2,f16c")))
+static float dot_avx2(const uint8_t *p, const float *x, size_t n,
+                      unsigned bits, float sum)
+{
+    __m256 acc = _mm256_setzero_ps();
+    for (size_t block = 0; block < n; block += 64) {
+        float scale = 1;
+        if (bits != 16)
+            memcpy(&scale, p + bits * 8, sizeof scale);
+        for (size_t j = 0; j < 64; j += 8, p += bits) {
+            __m256 values;
+            if (bits == 16) {
+                values = _mm256_cvtph_ps(_mm_loadu_si128((const __m128i *)p));
+            } else {
+                __m256i ints;
+                if (bits == 8) {
+                    ints = _mm256_cvtepi8_epi32(_mm_loadl_epi64((const __m128i *)p));
+                } else {
+                    // The last two bytes of this load are within the scale.
+                    __m128i bytes = _mm_loadl_epi64((const __m128i *)p);
+                    __m128i pairs = _mm_shuffle_epi8(bytes,
+                        _mm_setr_epi8(0,1,0,1,1,2,2,3,3,4,3,4,4,5,5,6));
+                    __m256i lanes = _mm256_cvtepu16_epi32(pairs);
+                    ints = _mm256_srai_epi32(_mm256_sllv_epi32(lanes,
+                        _mm256_setr_epi32(26,20,22,24,26,20,22,24)), 26);
+                }
+                values = _mm256_mul_ps(_mm256_cvtepi32_ps(ints), _mm256_set1_ps(scale));
+            }
+            acc = _mm256_add_ps(acc, _mm256_mul_ps(values, _mm256_loadu_ps(x + block + j)));
+        }
+        if (bits != 16) p += 4;
+    }
+    float lanes[8];
+    _mm256_storeu_ps(lanes, acc);
+    for (int i = 0; i < 8; ++i) sum += lanes[i];
+    return sum;
+}
+#endif
+
 float packed_dot(
     const uint8_t *weights,
     const float *x,
@@ -73,6 +125,10 @@ float packed_dot(
     if (n > 512 || n % 64)
         return NAN;
 
+#if defined(__x86_64__) && defined(__GNUC__) && !defined(__APPLE__)
+    if (fast_dot && (bits == 6 || bits == 8 || bits == 16))
+        return dot_avx2(weights, x, n, bits, sum);
+#endif
     float decoded[512];
 
     if (bits == 16) {
@@ -375,6 +431,35 @@ static float dot_int4_avx2(
 }
 #endif
 
+#if defined(__aarch64__)
+#include <arm_neon.h>
+
+// Separate even and odd activations, then sign-extend both nibbles.
+// A lane accumulates at most four products of magnitude 8 * 127.
+static float dot_int4_neon(const uint8_t *w, const int8_t *x,
+                           const float *scales, size_t n, float sum)
+{
+    for (size_t b = 0; b < n / 64; ++b, w += 36, x += 64) {
+        int32x4_t acc = vdupq_n_s32(0);
+        for (size_t i = 0; i < 32; i += 16) {
+            int8x16_t packed = vreinterpretq_s8_u8(vld1q_u8(w + i));
+            int8x16_t lo = vshrq_n_s8(vshlq_n_s8(packed, 4), 4);
+            int8x16_t hi = vshrq_n_s8(packed, 4);
+            int8x16x2_t v = vld2q_s8(x + 2 * i);
+            int16x8_t pair = vmull_s8(vget_low_s8(lo), vget_low_s8(v.val[0]));
+            pair = vmlal_high_s8(pair, lo, v.val[0]);
+            pair = vmlal_s8(pair, vget_low_s8(hi), vget_low_s8(v.val[1]));
+            pair = vmlal_high_s8(pair, hi, v.val[1]);
+            acc = vpadalq_s16(acc, pair);
+        }
+        float scale;
+        memcpy(&scale, w + 32, sizeof scale);
+        sum += (float)vaddvq_s32(acc) * (scale * scales[b]);
+    }
+    return sum;
+}
+#endif
+
 static float dot_int4(
     const uint8_t *w,
     const int8_t *x,
@@ -387,7 +472,11 @@ static float dot_int4(
         return dot_int4_avx2(w,x,scales,n,sum);
 #endif
 
+#if defined(__aarch64__)
+    return dot_int4_neon(w,x,scales,n,sum);
+#else
     return dot_int4_scalar(w,x,scales,n,sum);
+#endif
 }
 
 /* Test interfaces; excluded from release build. */

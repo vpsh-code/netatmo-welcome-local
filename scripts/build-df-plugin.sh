@@ -42,7 +42,7 @@ PY
 # The compact C kernels and the three network graphs, as a static library.
 mkdir -p "$work/native"
 for f in "$ca"/kernels/*.c "$ca"/graph/*.c; do
-  cc -O2 -fPIC -c "$f" -o "$work/native/$(basename "${f%.c}").o"
+  cc -O3 -fPIC -c "$f" -o "$work/native/$(basename "${f%.c}").o"
 done
 ar rcs "$work/native/libcompact.a" "$work"/native/*.o
 
@@ -52,7 +52,7 @@ cp "$ca/adapter/lib.rs" "$ca/adapter/compact.rs" "$ca/adapter/compact_graph.rs.i
 cp "$ca/weights/"*.bin "$work/src/ladspa/src/"
 cp "$ca/Cargo.lock" "$work/src/Cargo.lock"
 
-( cd "$work/src" && RUSTFLAGS="-L native=$work/native" cargo build --release --locked -p deep-filter-ladspa )
+( cd "$work/src" && CARGO_PROFILE_RELEASE_LTO=fat CARGO_PROFILE_RELEASE_STRIP=symbols CARGO_PROFILE_RELEASE_CODEGEN_UNITS=1 RUSTFLAGS="-L native=$work/native" cargo build --release --locked -p deep-filter-ladspa )
 built=$(ls "$work"/src/target/release/libdeep_filter_ladspa.* | grep -E '\.(so|dylib)$' | head -1)
 install -m 0755 "$built" "$out"
 echo "built $out"
