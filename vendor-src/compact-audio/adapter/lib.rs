@@ -107,7 +107,9 @@ const ID_MONO: u64 = 7843795;
 const ID_STEREO: u64 = 7843796;
 
 fn log_format(buf: &mut env_logger::fmt::Formatter, record: &log::Record) -> io::Result<()> {
-    let ts = buf.timestamp_millis();
+    let ts = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or_default().as_millis();
     let module = if let Some(m) = record.module_path() {
         format!(" {} |", m.replace("::reexport_dataset_modules:", ""))
     } else {
