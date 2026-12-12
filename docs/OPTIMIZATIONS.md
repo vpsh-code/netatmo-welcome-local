@@ -189,3 +189,34 @@ the inventory and decodes all original feeds, including on trial failure.
 A failed check stops further trials. Production services stay running.
 This tests the media path. Camera pairing, direct camera negotiation,
 visual quality and display latency need separate acceptance.
+
+## 2026-12-12 — Specialized stack, first pass (branch `optimize/specialized-stack`)
+
+Method: sum of regular-file bytes in the image, same as above. Baseline is the
+published 0.1.24-preview (37,628,857 bytes). Each row was checked on its own.
+
+| Change | Bytes saved | Check |
+|---|---:|---|
+| FFmpeg: only the protocols, formats, codecs and filters Welcome uses; adds `fd`, raw H.264 input and JPEG output | 950,152 | Full enhancement chain bit-identical (same SHA-256 on 30 s of audio), same CPU and RSS; live relay check on both cameras; Apple Home snapshot from a real keyframe |
+| Controller: ureq with rustls + ring instead of aws-lc-rs, no gzip, `idna_adapter` 1.0 (ASCII host names) | 922,864 | 66 unit tests; `check-updates` over HTTPS inside the image |
+| No CA bundle (nothing in the image reads it) | 222,073 | `check-updates` in the image without the file |
+| DeepFilterNet plugin: rustfft without SIMD variants | 622,776 | Real camera audio: 0.12% of samples differ, max 2 LSB, 72 dB below signal; CPU and RSS unchanged. Needs a listening check |
+| **Total** | **2,722,857 (−7.2%)** | Trial image 34,906,000 bytes; 19.2 MB compressed archive |
+
+Findings:
+- go2rtc (15.1 MB) is the floor of this design. Its own code is small; the
+  Go runtime, standard library (HTTP, TLS, JSON) and pion WebRTC make up the
+  rest. Dropping the HLS and MJPEG modules saves 123 KB and removes API
+  features, so it was not done. Replacing one reflective lookup in pion/rtcp
+  saves 33 KB; not worth a vendored patch.
+- The DeepFilterNet weights (8.46 MB) are already mixed precision: the six
+  GRUs (7.2 MB) use 4, 6, 8 or 16 bits; only about 1.2 MB is FP32. Storing
+  everything as FP16 would save well under 1 MB. Lowering the 8- and 16-bit
+  GRUs is a quality decision that needs listening tests.
+- 15–20 MB is not reachable while go2rtc (15.1 MB) and the model (8.5 MB)
+  both ship: together they are 23.6 MB.
+- FFmpeg also makes the Apple Home snapshots, so in-process enhanced audio
+  can shrink FFmpeg but not remove it, unless snapshots move as well.
+- `tests/onboarding-docker.sh` needs a prepared data volume on rootless Podman
+  and on engines that mount anonymous volumes read-only; mDNS discovery of the
+  synthetic camera did not cross the internal bridge on the test workstation.
