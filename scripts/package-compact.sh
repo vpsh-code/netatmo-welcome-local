@@ -24,6 +24,9 @@ install -m 0644 "$base/opt/netatmo-welcome-local/libdeep_filter_ladspa.so" "$roo
 install -m 0755 "$ffmpeg" "$root/usr/bin/ffmpeg"
 install -d "$root/licenses"
 install -m 0644 LICENSE LICENSE-MIT LICENSE-APACHE THIRD_PARTY_NOTICES.md "$root/licenses/"
+if [[ -f $base/lib/x86_64-linux-gnu/COPYING.opus ]]; then
+  install -m 0644 "$base/lib/x86_64-linux-gnu/COPYING.opus" "$root/licenses/"
+fi
 for lib in libopus.so.0 libc.so.6 libm.so.6 libgcc_s.so.1; do
   install -m 0755 "$base/lib/x86_64-linux-gnu/$lib" "$root/lib/x86_64-linux-gnu/$lib"
 done
@@ -44,6 +47,11 @@ ENTRYPOINT ["/opt/netatmo-welcome-local/netatmo-local", "container"]
 CMD ["gui"]
 DOCKER
 docker build --platform linux/amd64 --tag "$image" "$ctx" >/dev/null
+# Catch mismatched libc versions and missing encoder/plugin symbols offline.
+docker run --rm --network none --read-only --cap-drop ALL --security-opt=no-new-privileges \
+  --entrypoint /usr/bin/ffmpeg "$image" -v error -f lavfi -i sine=d=1 \
+  -af 'aresample=48000,ladspa=file=/opt/netatmo-welcome-local/libdeep_filter_ladspa.so:plugin=deep_filter_mono:controls=100|-10|30|20|0|0.02' \
+  -c:a libopus -f null -
 echo "built $image"
 total=$(find "$root" -type f -printf '%s\n' | awk '{s+=$1} END {print s}')
 echo "installed bytes (uncompressed regular files): $total"

@@ -115,6 +115,52 @@ static float dot_avx2(const uint8_t *p, const float *x, size_t n,
 }
 #endif
 
+#if defined(__aarch64__)
+#include <arm_neon.h>
+
+// Decode eight values at a time. As in the portable kernel, round scaled
+// weights to float before the multiply and keep the eight sums independent.
+static float dot_neon(const uint8_t *p, const float *x, size_t n,
+                      unsigned bits, float sum)
+{
+    float acc[8] = {0};
+    for (size_t block = 0; block < n; block += 64) {
+        float scale = 1;
+        if (bits != 16)
+            memcpy(&scale, p + bits * 8, sizeof scale);
+        for (size_t j = 0; j < 64; j += 8, p += bits) {
+            float decoded[8];
+            if (bits == 16) {
+                float16x8_t h = vreinterpretq_f16_u8(vld1q_u8(p));
+                vst1q_f32(decoded, vcvt_f32_f16(vget_low_f16(h)));
+                vst1q_f32(decoded + 4, vcvt_f32_f16(vget_high_f16(h)));
+            } else {
+                int16x8_t q;
+                if (bits == 8) {
+                    q = vmovl_s8(vreinterpret_s8_u8(vld1_u8(p)));
+                } else {
+                    // Six bytes per group, followed by at least the scale.
+                    const uint8x16_t index = {0,1,0,1,1,2,2,3,3,4,3,4,4,5,5,6};
+                    const int16x8_t shifts = {10,4,6,8,10,4,6,8};
+                    uint8x8_t bytes = vld1_u8(p);
+                    uint8x16_t pairs = vqtbl1q_u8(vcombine_u8(bytes, bytes), index);
+                    q = vshrq_n_s16(vshlq_s16(vreinterpretq_s16_u8(pairs), shifts), 10);
+                }
+                float32x4_t lo = vcvtq_f32_s32(vmovl_s16(vget_low_s16(q)));
+                float32x4_t hi = vcvtq_f32_s32(vmovl_high_s16(q));
+                vst1q_f32(decoded, vmulq_n_f32(lo, scale));
+                vst1q_f32(decoded + 4, vmulq_n_f32(hi, scale));
+            }
+            for (int k = 0; k < 8; ++k)
+                acc[k] += decoded[k] * x[block + j + k];
+        }
+        if (bits != 16) p += 4;
+    }
+    for (int k = 0; k < 8; ++k) sum += acc[k];
+    return sum;
+}
+#endif
+
 float packed_dot(
     const uint8_t *weights,
     const float *x,
@@ -128,6 +174,10 @@ float packed_dot(
 #if defined(__x86_64__) && defined(__GNUC__) && !defined(__APPLE__)
     if (fast_dot && (bits == 6 || bits == 8 || bits == 16))
         return dot_avx2(weights, x, n, bits, sum);
+#endif
+#if defined(__aarch64__)
+    if (bits == 6 || bits == 8 || bits == 16)
+        return dot_neon(weights, x, n, bits, sum);
 #endif
     float decoded[512];
 
@@ -432,7 +482,6 @@ static float dot_int4_avx2(
 #endif
 
 #if defined(__aarch64__)
-#include <arm_neon.h>
 
 // Separate even and odd activations, then sign-extend both nibbles.
 // A lane accumulates at most four products of magnitude 8 * 127.

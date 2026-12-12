@@ -5,6 +5,7 @@ apt-get update -qq
 apt-get install -y -qq --no-install-recommends build-essential pkg-config nasm curl ca-certificates xz-utils libopus-dev ladspa-sdk >/dev/null
 cd /build
 curl --fail --location --retry 3 -sS https://ffmpeg.org/releases/ffmpeg-7.1.6.tar.xz -o ffmpeg.tar.xz
+echo "d1406dea139dba8b99409d78222272fe25fe30cc5dad7e11c70874f45e4ed17f  ffmpeg.tar.xz" | sha256sum -c -
 sha256sum ffmpeg.tar.xz | tee /out/source.sha256
 tar -xf ffmpeg.tar.xz
 cd ffmpeg-7.1.6

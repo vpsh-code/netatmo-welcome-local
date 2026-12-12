@@ -52,7 +52,19 @@ cp "$ca/adapter/lib.rs" "$ca/adapter/compact.rs" "$ca/adapter/compact_graph.rs.i
 cp "$ca/weights/"*.bin "$work/src/ladspa/src/"
 cp "$ca/Cargo.lock" "$work/src/Cargo.lock"
 
-( cd "$work/src" && CARGO_PROFILE_RELEASE_LTO=fat CARGO_PROFILE_RELEASE_STRIP=symbols CARGO_PROFILE_RELEASE_CODEGEN_UNITS=1 RUSTFLAGS="-L native=$work/native" cargo build --release --locked -p deep-filter-ladspa )
+# On a newer Linux builder, link math functions against the runtime ABI.
+if [[ -n ${WELCOME_RUNTIME_ROOTFS:-} ]]; then
+  runtime=$(cd "$WELCOME_RUNTIME_ROOTFS" && pwd)
+  libm=$runtime/lib/x86_64-linux-gnu/libm.so.6
+  [[ -f $libm ]] || { echo "missing runtime libm" >&2; exit 1; }
+  ln -s "$libm" "$work/native/libm.so"
+fi
+(
+  cd "$work/src"
+  export CARGO_PROFILE_RELEASE_LTO=fat CARGO_PROFILE_RELEASE_STRIP=symbols
+  export CARGO_PROFILE_RELEASE_CODEGEN_UNITS=1
+  RUSTFLAGS="-L native=$work/native" cargo build --release --locked -p deep-filter-ladspa
+)
 built=$(ls "$work"/src/target/release/libdeep_filter_ladspa.* | grep -E '\.(so|dylib)$' | head -1)
 install -m 0755 "$built" "$out"
 echo "built $out"
