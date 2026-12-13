@@ -793,3 +793,10 @@ The specialized Linux build retains the existing audio filter and removes
 redundant copies in H.264 assembly. Tests reproduced a queued-frame overwrite
 and verified the fix. Snapshot conversion and both relay paths passed with
 two cameras. See OPTIMIZATIONS.md and REGRESSION-MATRIX.md for scope.
+
+### Offline follow-up
+
+Reused the TLS digest library in a controller patch, evaluated a smaller
+single convolution kernel, and fixed descriptor cleanup in an experimental
+plugin build. The independent native packet processor and split video
+path remain prototypes. See OPTIMIZATIONS.md for measurements.
