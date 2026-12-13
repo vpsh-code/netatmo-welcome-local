@@ -10,7 +10,9 @@ sha256sum ffmpeg.tar.xz | tee /out/source.sha256
 tar -xf ffmpeg.tar.xz
 cd ffmpeg-7.1.6
 ./configure --prefix=/out --disable-debug --disable-doc --disable-autodetect --disable-everything \
-  --disable-ffplay --disable-ffprobe --disable-shared --enable-static --enable-small --enable-network \
+  --disable-ffplay --disable-ffprobe --disable-shared --enable-static --enable-small --enable-lto=auto \
+  --extra-cflags="-ffunction-sections -fdata-sections -fstack-protector-strong" \
+  --extra-ldflags="-Wl,--gc-sections,-z,relro,-z,now" --enable-network \
   --enable-ffmpeg --enable-indev=lavfi --enable-ladspa --enable-libopus --enable-swresample --enable-swscale \
   --enable-protocol='file,fd,pipe,tcp,udp,rtp' \
   --enable-demuxer='rtsp,rtp,sdp,wav,mov,h264' \

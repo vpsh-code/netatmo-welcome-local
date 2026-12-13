@@ -5,6 +5,7 @@
 - Reduce installed image size and media processing resource use while preserving GUI and CLI workflows, Apple Home, enhanced audio and H.264. See the [0.1.24 preview release notes](docs/releases/0.1.24-preview.md) for measurements and scope.
 
 ## Unreleased
+- Linux amd64 uses fewer copies for H.264 and a smaller FFmpeg build. Installed files total 34,601,448 bytes. See [measurements](docs/OPTIMIZATIONS.md).
 
 - Apple Home snapshots (the camera picture in the Home app) now work: the compact FFmpeg could not read the keyframe from stdin, had no raw H.264 reader and no JPEG encoder. Checked on a real camera frame; 0.1.24-preview fails the same test.
 - Smaller, specialized build (Linux image 37,628,857 → 35,528,776 installed bytes, −5.6%): FFmpeg keeps only what Welcome uses (−950 KB, enhanced audio bit-identical); the controller uses the smaller ring TLS provider and ASCII-only host names (−923 KB); the unused CA bundle is gone (−222 KB). See docs/OPTIMIZATIONS.md.
@@ -157,6 +158,7 @@ explicit request. Physical acceptance and Rust build remain pending.
 - Keep Bluetooth and USB credential submission unavailable while transport security and the USB protocol remain unresolved.
 
 ## Unreleased
+- Linux amd64 uses fewer copies for H.264 and a smaller FFmpeg build. Installed files total 34,601,448 bytes. See [measurements](docs/OPTIMIZATIONS.md).
 
 - Add a Svelte-based browser UI (home, add camera, camera page with live view,
   original/enhanced audio, monitoring light, Frigate config, Apple Home placeholder).

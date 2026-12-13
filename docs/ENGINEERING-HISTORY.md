@@ -786,3 +786,10 @@ files, not a clone, and `install.sh` would have started a second container besid
 Owner asked for the commands to live in the repository. `update.sh` detects the install by Compose labels
 (working directory, config files) rather than guessing, reuses those exact files, and refuses to touch
 anything it does not recognise. Lesson: every app option must be exposed by its wrapper and tested.
+
+## 2026-12-13 — Linux media build
+
+The specialized Linux build retains the existing audio filter and removes
+redundant copies in H.264 assembly. Tests reproduced a queued-frame overwrite
+and verified the fix. Snapshot conversion and both relay paths passed with
+two cameras. See OPTIMIZATIONS.md and REGRESSION-MATRIX.md for scope.
