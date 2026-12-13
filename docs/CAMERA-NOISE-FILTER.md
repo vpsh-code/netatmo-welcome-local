@@ -51,21 +51,28 @@ weights and no dependencies beyond the C library.
 - **Other sounds:** kept within 0.6 dB on average across recordings of crickets, birds, rain,
   alarms, sirens, glass, footsteps, knocks, a dog and a crying baby mixed with camera noise.
 
-## Stronger removal for your own camera
+## Settings
 
-If you still hear the noise (earphones show it best), the filter takes three settings in the
-enhanced stream's recipe, `controls=DEPTH|STRENGTH|MARGIN`:
+The enhanced stream runs `controls=80|6|12`, chosen by listening on the real cameras with
+earphones, where the leftover noise of the first settings (`40|0`) was still audible.
 
-| Setting | Default | What it does |
+| Setting | Now | What it does |
 |---|---:|---|
-| Depth | 40 | how far noise is turned down, up to 80 dB |
-| Strength | 0 | how much above the fingerprint still counts as noise, in dB |
-| Margin | 0 | how much more the check in step 4 trusts the fingerprint, in dB (up to 24) |
+| Depth | 80 | how far noise is turned down, in dB |
+| Strength | 6 | how much above the fingerprint still counts as noise, in dB |
+| Margin | 12 | how much more the check in step 4 trusts the fingerprint, in dB |
 
-`controls=80|6|12` is what one pair of cameras runs after listening tests. It costs more on faint
-sounds: those no louder than the camera noise lose about 2.5 dB instead of 0.8 dB, and 13 dB instead
-of 4 dB in the worst tenth of clips. Clearly audible sounds lose about 0.7 dB. The default stays
-`40|0`. The third setting is in the source; released packages up to `0.1.26-preview` do not have it.
+The price is paid by faint sounds. Mixed into camera noise, sounds no louder than the noise lose
+about 2.5 dB (13 dB in the worst tenth of clips); clearly audible ones about 0.7 dB. On a camera
+*without* this noise, a very faint sound (-60 dBFS) loses 4 dB, and 12 dB in the worst tenth.
+If your camera is quiet, `40|0|0` in the stream recipe is gentler.
+
+## Do other cameras have this noise?
+
+The settings assume they do. This has been measured on two cameras only. Others have reported a hum
+from the Welcome when turning up the volume in a quiet room, for example in this
+[German HomeKit forum thread](https://forum.smartapfel.de/forum/thread/3048-netatmo-welcome-ger%C3%A4usche/)
+(2019 and 2022, no cause or fix given). That is not proof it is the same noise on every unit.
 
 ## Limits
 
@@ -92,5 +99,5 @@ The script needs numpy, scipy and soundfile. There is no in-app calibration yet.
 
 ## Which releases have it
 
-The filter is in `0.1.25-preview` and later; the check in step 4 is in `0.1.26-preview`. Releases up to `0.1.24-preview` use DeepFilterNet. Existing setups move to the new filter by themselves the first time the new
+The filter is in `0.1.25-preview` and later, these settings are in the source (next release); the check in step 4 is in `0.1.26-preview`. Releases up to `0.1.24-preview` use DeepFilterNet. Existing setups move to the new filter by themselves the first time the new
 version starts; streams you edited by hand are not touched.

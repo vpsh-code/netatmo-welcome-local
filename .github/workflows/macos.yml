@@ -67,7 +67,7 @@ jobs:
           w.writeframes(b"".join(struct.pack("<h", int(max(-1, min(1, (0.3*math.sin(2*math.pi*300*i/48000) if (i//16000)%2==0 else 0) + 0.1*r.gauss(0, 1))) * 30000)) for i in range(48000*4)))
           w.close()
           PY
-          ffmpeg-out/ffmpeg -v error -y -i t.wav -af "aresample=16000,ladspa=file=$PWD/plugin-out/libcamnoise.dylib:plugin=camnoise_mono:controls=40|0,aresample=48000" -c:a pcm_s16le out.wav
+          ffmpeg-out/ffmpeg -v error -y -i t.wav -af "aresample=16000,ladspa=file=$PWD/plugin-out/libcamnoise.dylib:plugin=camnoise_mono:controls=80|6|12,aresample=48000" -c:a pcm_s16le out.wav
           python3 - <<'PY'
           import wave, array
           def rms(f):
