@@ -231,22 +231,41 @@ optimization, feature lists, enhanced audio, snapshots and the combined
 image. No versions changed in this step. Component measurements do not
 establish whole-system CPU, memory or display latency improvements.
 
-## 2026-12-13 — Follow-up experiments, offline only
+## 2026-12-13 — Production Linux media image
 
-The second Linux image measured 34,599,352 installed bytes. The 2,096-byte
-difference includes 256 bytes from the revised plugin and 1,840 from the
-controller compared with the deployed artifact. On the same build host
-the controller change alone saved 1,040 bytes. Build environment differences
-affect the remaining 800 bytes. No additional size gain is attributed to
-the separate streaming or native audio prototypes.
+The optimized Linux amd64 image is deployed on Frigate CT 117 for Welcome Local and Apple Home. Its tag is `welcome-local:optimized-2026-12-13` and its image ID is `sha256:7af31f8df4dbc2bc6c5dfcdf42926dfbbbcd466f90857a490d31e95a46c23979`. Installed application files total 34,599,352 bytes (34.599 MB). Docker reports 34,599,408 bytes for the image size. The compressed OCI archive is a different measurement.
 
-- [Shared SHA-512 implementation](../research/size-lab/RESULTS.md) reuses the TLS dependency and preserves the Apple setup ID and panic behavior.
-- [Neural inference](../research/inference-lab/README.md) compares 256 stateful hops with the pinned weights. The single-kernel variant matched every tested value.
-- Four alternating synthetic comparisons with the original plugin returned identical decoded PCM. Median CPU seconds per eight seconds of audio were 0.335 vs 0.303, 0.302 vs 0.273, 0.315 vs 0.279 and 0.326 vs 0.278. Peak RSS varied in both directions. A separate 30-second camera recording produced identical encoded transport stream hashes.
-- [Native Opus](../research/opus-lab/README.md) runs without FFmpeg on packet files. Speech peaks still differ. The image retains FFmpeg.
-- [Direct video routing](../research/stream-lab/README.md) separates the audio transform from the raw video path in a go2rtc test. The [acceptance suite](../research/acceptance/README.md) also exercises this design through two RTSP producers and WebRTC in an isolated container.
+| Component | Bytes | Share |
+|---|---:|---:|
+| go2rtc streaming engine | 14,983,328 | 43.3% |
+| DeepFilterNet noise removal plugin | 9,269,456 | 26.8% |
+| FFmpeg media processing and snapshots | 3,472,312 | 10.0% |
+| Welcome controller and web interface | 3,048,336 | 8.8% |
+| Runtime libraries | 3,800,640 | 11.0% |
+| Licenses and volume marker | 25,280 | 0.1% |
+| **Total installed files** | **34,599,352** | **100.0%** |
 
-The second image delivered 192 combined and 182 split decoded frames in
-separate eight-second runs. All captured pictures matched consecutive source
-frames, with 400 Opus packets each. Initial acquisition varied. No sustained
-memory or rendered latency improvement has been established.
+Runtime libraries are glibc (1,995,216 bytes), libm (977,112), libopus
+(419,784), the dynamic loader (225,672) and libgcc (182,856). The 56-byte volume marker is counted in the installed file total. Docker
+image metadata rounds the reported size up by those 56 bytes.
+
+The image combines three validated changes.
+
+| Change | Evidence |
+|---|---|
+| FFmpeg built with link-time optimization and section cleanup | 173,480 bytes smaller. Supported feature lists matched the reference. Snapshot JPEGs, enhanced PCM and stereo Opus output matched byte-for-byte on the test inputs. Synthetic video and audio passed in the full image. |
+| H.264 relay constructs frames without repeatedly copying fragments and does not reuse memory while a consumer may still hold a frame | H.264 tests cover retained frames, fragments, sequence wrap and packet loss. RTSP and WebRTC fixtures passed. This reduces per-frame work and setup allocations. |
+| LADSPA descriptor cleanup reclaims its top-level allocation | AddressSanitizer and UndefinedBehaviorSanitizer passed on the C host and optimized plugin. The plugin API and feature set are unchanged. |
+
+The installed size is 3,029,449 bytes below the 37,628,857-byte image measured before Claude's first optimization, an 8.05% reduction. It is 6,592 bytes below the 34,606,000-byte image from the first optimized Go build. The difference from the 34,601,504-byte image deployed immediately before this build is 2,096 bytes. Minor packaging totals vary by 56 bytes across builds.
+
+The latest change also reuses the TLS library's SHA-512 implementation for the Apple Home setup ID. It preserves the same setup ID and all 66 controller tests. This controller change is included in source, but contributes no material package size reduction. The offline source and media tests passed. Both GitHub Linux and macOS CI jobs passed for the preceding source commit.
+
+The target of 15–20 MB remains open. `go2rtc` and DeepFilterNet weights total about 23.6 MB before FFmpeg, the controller or runtime libraries. No feature was removed or quality reduced to chase the target.
+
+## Follow-up experiments, not production changes
+
+- [Neural inference](../research/inference-lab/README.md) matched all 3,006,976 tested values bit-for-bit. One candidate measured 9–15% less CPU on synthetic graph inputs. It has not been shown to improve camera audio CPU or memory in a sustained product run.
+- [Native Opus](../research/opus-lab/README.md) handles packet files without FFmpeg. It measured 0.972 aligned correlation on synthetic speech, while its peak level still differed from the current filter. It remains a prototype.
+- [Direct video routing](../research/stream-lab/README.md) exercises a separate raw video edge and audio transform. The isolated RTSP/WebRTC test passed, but product integration and end-device latency remain unmeasured.
+- The [acceptance suite](../research/acceptance/README.md) records synthetic fixture results and cannot prove rendered latency or perceptual quality.
