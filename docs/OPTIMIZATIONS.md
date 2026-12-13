@@ -220,3 +220,13 @@ Findings:
 - `tests/onboarding-docker.sh` needs a prepared data volume on rootless Podman
   and on engines that mount anonymous volumes read-only; mDNS discovery of the
   synthetic camera did not cross the internal bridge on the test workstation.
+
+## 2026-12-13 — Linux amd64 media build
+
+Installed files fell from 34,906,000 to 34,601,448 bytes. The
+[relay benchmark](../research/relay-lab/README.md) measures the new
+packet assembly path and 16-byte function alignment. The
+[FFmpeg comparison](../research/ffmpeg-lab/README.md) covers link-time
+optimization, feature lists, enhanced audio, snapshots and the combined
+image. No versions changed in this step. Component measurements do not
+establish whole-system CPU, memory or display latency improvements.

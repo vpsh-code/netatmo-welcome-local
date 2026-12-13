@@ -13,7 +13,12 @@ git -C "$work/src" checkout -q "$commit"
 for p in welcome-local welcome-local-compact welcome-local-opus-rate welcome-local-camera-led; do
   git -C "$work/src" apply "$root/patches/go2rtc/$p.patch"
 done
+ldflags='-s -w'
+if [[ "$goos/$goarch" == linux/amd64 ]]; then
+  git -C "$work/src" apply "$root/patches/go2rtc/welcome-framing.patch"
+  ldflags+=' -funcalign=16'
+fi
 # golang.org/x/net 0.64.0 fixes GO-2026-7051 and GO-2026-7052 (upstream pins 0.63.0).
 (cd "$work/src" && go get golang.org/x/net@v0.64.0 && go mod tidy)
-(cd "$work/src" && CGO_ENABLED=0 GOOS=$goos GOARCH=$goarch go build -trimpath -buildvcs=false -ldflags='-s -w' -o "$out" .)
+(cd "$work/src" && CGO_ENABLED=0 GOOS=$goos GOARCH=$goarch go build -trimpath -buildvcs=false -ldflags="$ldflags" -o "$out" .)
 echo "built $out ($goos/$goarch) from go2rtc $commit"

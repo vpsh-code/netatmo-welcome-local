@@ -276,3 +276,11 @@ earlier note that a terminal `pair` next to the Mac app was untested: the CLI no
 Frigate container host; the script itself has not been run there. It cannot update a Compose install whose
 containers were removed (nothing to detect): run `./install.sh` or `docker compose up -d` first. A folder of
 copied files is refreshed from the public repository's main branch, not from a pinned release.
+
+### Relay replacement, 2026-12-13
+
+Replacing a running relay interrupts RTP sequence numbers. In a live
+two-camera test the recorder restarted both readers and discarded a
+segment per camera. Processing resumed without restarting the recorder.
+Plan for a recording gap during upgrades. Physical phone playback and
+camera-to-display latency have not been verified for this build.

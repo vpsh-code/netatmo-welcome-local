@@ -250,3 +250,11 @@ explicit request. Physical acceptance and Rust build remain pending.
 | Terminal workflow (`app list/show/release/import`, `pair.sh`) | Unit (9, fake app) + partial physical (real app on Linux: list, show, refused release, bad file) | Pass; real pair/import/release and Mac pending hardware |
 | Mac page: Bluetooth Wi-Fi setup of a camera onto a phone hotspot (2.4 GHz, Maximize Compatibility), then pairing | Physical (Apple Silicon Mac, owner-run) | Pass 2026-12-11 (owner: worked first time); video lag over the hotspot is expected and was not measured. The terminal `wifi-setup`/`pair.sh --wifi` path was not what was run |
 | `update.sh` (Compose / one container / none) | Synthetic (fake docker, CI) | Pass; real update pending (the equivalent manual compose pull + up was run on the Frigate host 2026-12-11 and the new app served) |
+
+### Linux amd64 media build, 2026-12-13
+
+- Controller (66 tests), relay recovery (3), Bluetooth helper (4) and installer/update dry runs passed.
+- H.264 sequence wrap, dropped fragments, retained frames, Opus timing and SRTP lifecycle passed.
+- Synthetic 1080p24 test decoded 192 frames and 400 enhanced audio packets in eight seconds.
+- Two physical cameras delivered video and stereo Opus to recorder and Apple relay readers. JPEG conversion passed for both.
+- End-device playback, new pairing, radio provisioning, light control and sustained display latency remain hardware acceptance items.

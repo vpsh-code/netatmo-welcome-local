@@ -135,3 +135,8 @@ Bluetooth and USB methods; per-camera pairing status; capability reporting
 for the optional Bluetooth host helper. Source and unit tested only. Screen
 inspection, Bluetooth helper and physical acceptance pending. USB unavailable.
 | F045 | `update.sh`: one update command for Mac, one-container and Docker Compose installs; `pair.sh --release NAME --force` | Dry-run tested (fake docker); real run pending |
+
+### Linux media delivery, 2026-12-13
+
+H.264 passthrough keeps queued access units independent. The snapshot
+encoder and enhanced stereo Opus output are covered by the Linux AV tests.
