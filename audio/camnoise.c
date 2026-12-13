@@ -1,13 +1,15 @@
 /* Welcome Local camera-noise filter (LADSPA, 16 kHz mono, libc and libm only).
  *
  * The Netatmo Welcome adds its own steady hiss and hum to the microphone signal. This filter knows
- * that noise's fingerprint (noise_profile.h) and removes only what matches it. It never learns from
- * the live audio, so a cricket or an alarm cannot be mistaken for noise, however long it lasts.
+ * that noise's fingerprint (noise_profile.h) and removes only what matches it. The live audio can
+ * only lower that estimate, never raise it: a camera with less noise is cut less, and a cricket or
+ * an alarm can never be learned as noise beyond what the fingerprint already holds.
  *
  * Method: 512-point short-time Fourier transform with a square-root Hann window and 50% overlap;
  * a Wiener gain from the decision-directed signal-to-noise estimate (Ephraim and Malah, 1984),
  * a second pass that removes its one-frame lag (Plapous, Marro and Scalart, 2006), and light
  * smoothing across frequency. Delay: 32 ms. */
+#include <float.h>
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
@@ -18,12 +20,20 @@
 #define HOP 256
 #define BINS 257
 #define ALPHA 0.98f /* smoothing of the signal-to-noise estimate */
+/* The noise actually present is judged from the quietest moment of each frequency over the last
+ * WINDOWS x WINDOW_HOPS frames (6 s). A minimum lies below the average, so it is scaled up. */
+#define WINDOWS 8
+#define WINDOW_HOPS 48
+#define MIN_TO_NOISE 8.0f
+#define SETTLE_HOPS 16   /* ignore the first quarter second, while the average is still forming */
+#define DIGITAL_SILENCE 1e-9f /* a muted or missing frame says nothing about the camera */
 
 typedef struct {
     float window[NFFT], tw_re[NFFT / 2], tw_im[NFFT / 2];
     float in_prev[HOP], ola[HOP], clean[BINS];
+    float smooth[BINS], low[WINDOWS][BINS];
     float in[HOP], out[HOP];
-    int fill;
+    int fill, age, window_now;
     LADSPA_Data *port[4]; /* in, out, maximum attenuation (dB), noise estimate scale (dB) */
 } Plugin;
 
@@ -57,9 +67,25 @@ static void process_hop(Plugin *p, float floor_gain, float scale) {
     }
     memcpy(p->in_prev, p->in, sizeof p->in);
     fft(p, re, im, 0);
+    float total = 0;
+    for (int f = 0; f < BINS; f++) total += re[f] * re[f] + im[f] * im[f];
+    int heard_something = total > DIGITAL_SILENCE;
+    if (heard_something) p->age++;
+    if (heard_something && p->age % WINDOW_HOPS == 0) {
+        p->window_now = (p->window_now + 1) % WINDOWS;
+        for (int f = 0; f < BINS; f++) p->low[p->window_now][f] = FLT_MAX;
+    }
     for (int f = 0; f < BINS; f++) {
-        float noise = NOISE[f] * scale + 1e-20f;
         float power = re[f] * re[f] + im[f] * im[f];
+        if (heard_something) {
+            p->smooth[f] = p->age > 1 ? 0.8f * p->smooth[f] + 0.2f * power : power;
+            if (p->age > SETTLE_HOPS && p->smooth[f] < p->low[p->window_now][f]) p->low[p->window_now][f] = p->smooth[f];
+        }
+        float quietest = p->low[0][f];
+        for (int w = 1; w < WINDOWS; w++)
+            if (p->low[w][f] < quietest) quietest = p->low[w][f];
+        float present = quietest * MIN_TO_NOISE;
+        float noise = (present < NOISE[f] ? present : NOISE[f]) * scale + 1e-20f;
         float post = power / noise;
         float prio = ALPHA * p->clean[f] / noise + (1 - ALPHA) * (post > 1 ? post - 1 : 0);
         float g = prio / (1 + prio);
@@ -91,7 +117,10 @@ static void activate(LADSPA_Handle h) {
     memset(p->ola, 0, sizeof p->ola);
     memset(p->clean, 0, sizeof p->clean);
     memset(p->out, 0, sizeof p->out);
-    p->fill = 0;
+    p->fill = p->age = p->window_now = 0;
+    memset(p->smooth, 0, sizeof p->smooth);
+    for (int w = 0; w < WINDOWS; w++)
+        for (int f = 0; f < BINS; f++) p->low[w][f] = FLT_MAX;
     for (int i = 0; i < NFFT; i++) p->window[i] = (float)sqrt(0.5 - 0.5 * cos(2 * pi * i / NFFT));
     for (int i = 0; i < NFFT / 2; i++) {
         p->tw_re[i] = (float)cos(-2 * pi * i / NFFT);

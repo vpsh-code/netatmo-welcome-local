@@ -25,6 +25,8 @@ jobs:
         run: ./scripts/test-update-dry-run.sh
       - name: Test the Bluetooth helper
         run: python3 -m unittest scripts/platform/test_bluetooth_helper.py
+      - name: Test the camera-noise filter
+        run: python3 -m unittest discover -s tests -p test_camnoise.py
       - name: Test relay failure handling offline
         run: python3 -m unittest discover -s tests -p test_relay.py
   test-macos:
