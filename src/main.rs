@@ -21,13 +21,20 @@ use std::{
 use url::Url;
 
 type Result<T> = std::result::Result<T, Box<dyn Error>>;
-/// File name of the DeepFilterNet LADSPA plugin next to the executable.
+/// File name of the camera-noise LADSPA plugin next to the executable.
 pub const PLUGIN_FILE: &str = if cfg!(target_os = "macos") {
-    "libdeep_filter_ladspa.dylib"
+    "libcamnoise.dylib"
 } else {
-    "libdeep_filter_ladspa.so"
+    "libcamnoise.so"
 };
-const FILTER: &str = "aresample=48000,aformat=channel_layouts=mono,highpass=f=150,volume=20dB,alimiter=limit=0.9:level=0,ladspa=file=/opt/netatmo-welcome-local/libdeep_filter_ladspa.so:plugin=deep_filter_mono:controls=100|-10|30|20|0|0.02,acompressor=threshold=0.035:ratio=4:attack=5:release=200:makeup=2,alimiter=limit=0.9:level=0";
+/// Where the container and Linux packages install it.
+pub const PLUGIN_PATH: &str = "/opt/netatmo-welcome-local/libcamnoise.so";
+// The camera-noise filter works at 16 kHz on the untouched signal, before any gain: its noise
+// fingerprint is measured at the camera's own level. The camera sends nothing above 8 kHz.
+const FILTER: &str = "aformat=channel_layouts=mono,aresample=16000,ladspa=file=/opt/netatmo-welcome-local/libcamnoise.so:plugin=camnoise_mono:controls=40|0,aresample=48000,highpass=f=150,volume=20dB,alimiter=limit=0.9:level=0,acompressor=threshold=0.035:ratio=4:attack=5:release=200:makeup=2,alimiter=limit=0.9:level=0";
+/// The DeepFilterNet chain used up to 0.1.24, split around its plugin path.
+const OLD_HEAD: &str = "aresample=48000,aformat=channel_layouts=mono,highpass=f=150,volume=20dB,alimiter=limit=0.9:level=0,ladspa=file=";
+const OLD_TAIL: &str = ":plugin=deep_filter_mono:controls=100|-10|30|20|0|0.02,acompressor=threshold=0.035:ratio=4:attack=5:release=200:makeup=2,alimiter=limit=0.9:level=0";
 const INITIAL: &str = include_str!("../config/initial.yaml");
 const LOCK: &str = include_str!("../versions.lock");
 
@@ -685,6 +692,48 @@ fn upgrade_buffering(path: &Path) -> Result<usize> {
     }
     Ok(count)
 }
+/// Move saved streams from the DeepFilterNet chain to the camera-noise filter. Only a recipe
+/// this app wrote is replaced, and only when the new plugin is where the old one was.
+fn upgrade_filter(path: &Path, installed: impl Fn(&str) -> bool) -> Result<usize> {
+    let (old, mut cfg) = load(path)?;
+    let Some(streams) = cfg.get_mut("streams").and_then(Value::as_mapping_mut) else {
+        return Ok(0);
+    };
+    let mut count = 0;
+    for (k, v) in streams.iter_mut() {
+        let Some(name) = k.as_str().and_then(|s| s.strip_suffix("_enhanced")) else {
+            continue;
+        };
+        if !valid_name(name) {
+            continue;
+        }
+        let head = format!("ffmpeg:{name}_local#video=copy#audio=opus#raw=-af {OLD_HEAD}");
+        let replacement = |recipe: &str| {
+            let (plugin, suffix) = recipe.strip_prefix(&head)?.split_once(OLD_TAIL)?;
+            let buffered = " -max_interleave_delta 100000 -flush_packets 1 -muxdelay 0";
+            if suffix.strip_suffix(buffered).unwrap_or(suffix) != " -ar 48000 -ac 2" {
+                return None;
+            }
+            let plugin = Path::new(plugin).with_file_name(PLUGIN_FILE);
+            let plugin = plugin.to_str()?;
+            installed(plugin).then(|| enhanced(name).replace(PLUGIN_PATH, plugin))
+        };
+        let items = match v {
+            Value::Sequence(seq) => seq.iter_mut().collect(),
+            other => vec![other],
+        };
+        for item in items {
+            if let Some(new) = item.as_str().and_then(&replacement) {
+                *item = key(&new);
+                count += 1;
+            }
+        }
+    }
+    if count > 0 {
+        save(path, &old, &cfg)?;
+    }
+    Ok(count)
+}
 fn native_plugin_path(bin: &Path) -> Result<String> {
     let path = bin.join(PLUGIN_FILE);
     let path = path
@@ -703,7 +752,7 @@ fn native_plugin_path(bin: &Path) -> Result<String> {
 }
 fn native_enhanced(name: &str, bin: &Path) -> Result<String> {
     Ok(enhanced(name).replace(
-        "/opt/netatmo-welcome-local/libdeep_filter_ladspa.so",
+        PLUGIN_PATH,
         &native_plugin_path(bin)?,
     ))
 }
@@ -1317,6 +1366,7 @@ fn initialise_with_output(dir: &Path, verbose: bool) -> Result<()> {
     let path = dir.join("go2rtc.yaml");
     if path.exists() {
         load(&path)?;
+        upgrade_filter(&path, |plugin| Path::new(plugin).is_file())?;
         if verbose {
             println!("Existing configuration preserved.");
         }
@@ -1349,11 +1399,6 @@ fn check_updates() -> Result<()> {
             "go2rtc",
             "https://api.github.com/repos/AlexxIT/go2rtc/releases/latest",
             "v1.10.0 + pinned audio patch",
-        ),
-        (
-            "DeepFilterNet",
-            "https://api.github.com/repos/Rikorose/DeepFilterNet/releases/latest",
-            "0.5.6",
         ),
     ] {
         let result: Result<String> = (|| {
@@ -1707,8 +1752,8 @@ mod tests {
     #[test]
     fn audio() {
         assert!(enhanced("entrance").contains("#video=copy#audio=opus#raw=-af"));
-        assert!(FILTER.contains("/opt/netatmo-welcome-local/libdeep_filter_ladspa.so"));
-        assert!(FILTER.contains("controls=100|-10|30|20|0|0.02"));
+        assert!(FILTER.contains(PLUGIN_PATH));
+        assert!(FILTER.contains("plugin=camnoise_mono:controls=40|0,"));
         assert!(
             enhanced("entrance")
                 .ends_with("-max_interleave_delta 100000 -flush_packets 1 -muxdelay 0")
@@ -1804,6 +1849,47 @@ mod tests {
         assert_eq!(
             updated["streams"]["room_enhanced"][0].as_str(),
             Some(new.as_str())
+        );
+        assert_eq!(
+            updated["streams"]["custom_enhanced"].as_str(),
+            Some("custom recipe")
+        );
+        fs::remove_dir_all(dir).unwrap();
+    }
+    #[test]
+    fn filter_upgrade() {
+        let dir = std::env::temp_dir().join(format!(
+            "netatmo-filter-{}",
+            hex(&random_bytes::<8>().unwrap())
+        ));
+        initialise(&dir).unwrap();
+        let path = dir.join("go2rtc.yaml");
+        let (old, mut cfg) = load(&path).unwrap();
+        let recipe = |name: &str, plugin: &str| {
+            format!(
+                "ffmpeg:{name}_local#video=copy#audio=opus#raw=-af {OLD_HEAD}{plugin}{OLD_TAIL} -ar 48000 -ac 2"
+            )
+        };
+        let installed = "/opt/netatmo-welcome-local/libdeep_filter_ladspa.so";
+        let streams = get_map_mut(&mut cfg, "streams").unwrap();
+        streams.insert(
+            key("room_enhanced"),
+            Value::Sequence(vec![key(&recipe("room", installed))]),
+        );
+        streams.insert(key("hall_enhanced"), key(&recipe("hall", installed)));
+        streams.insert(key("custom_enhanced"), key("custom recipe"));
+        save(&path, &old, &cfg).unwrap();
+        assert_eq!(upgrade_filter(&path, |_| false).unwrap(), 0);
+        assert_eq!(upgrade_filter(&path, |_| true).unwrap(), 2);
+        assert_eq!(upgrade_filter(&path, |_| true).unwrap(), 0);
+        let (_, updated) = load(&path).unwrap();
+        assert_eq!(
+            updated["streams"]["room_enhanced"][0].as_str(),
+            Some(enhanced("room").as_str())
+        );
+        assert_eq!(
+            updated["streams"]["hall_enhanced"].as_str(),
+            Some(enhanced("hall").as_str())
         );
         assert_eq!(
             updated["streams"]["custom_enhanced"].as_str(),

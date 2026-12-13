@@ -15,7 +15,7 @@ done
 [[ $(uname -m) == x86_64 ]] || die 'AMD64 host required.'
 rootfs=$(realpath "$rootfs"); manifest=$(realpath "$manifest"); mkdir -p "$output"; output=$(realpath "$output")
 (cd "$rootfs" && sha256sum --check --strict "$manifest")
-for path in opt/netatmo-welcome-local/netatmo-local opt/netatmo-welcome-local/go2rtc opt/netatmo-welcome-local/libdeep_filter_ladspa.so usr/bin/ffmpeg usr/bin/ffprobe; do
+for path in opt/netatmo-welcome-local/netatmo-local opt/netatmo-welcome-local/go2rtc opt/netatmo-welcome-local/libcamnoise.so usr/bin/ffmpeg usr/bin/ffprobe; do
   [[ -f $rootfs/$path ]] || die "Missing payload: $path"
 done
 appver=$("$rootfs/lib64/ld-linux-x86-64.so.2" --library-path "$rootfs/lib/x86_64-linux-gnu" "$rootfs/opt/netatmo-welcome-local/netatmo-local" --version | awk '{print $NF}')
@@ -34,7 +34,7 @@ trap cleanup EXIT
 ctx="$work/context"
 mkdir -p "$ctx/payload/opt/netatmo-welcome-local" "$ctx/payload/usr/lib/systemd/system" "$ctx/payload/usr/local/bin" "$ctx/payload/usr/share/doc/netatmo-welcome-local"
 install -m 0755 "$rootfs/opt/netatmo-welcome-local/netatmo-local" "$rootfs/opt/netatmo-welcome-local/go2rtc" "$rootfs/usr/bin/ffmpeg" "$rootfs/usr/bin/ffprobe" "$ctx/payload/opt/netatmo-welcome-local/"
-install -m 0644 "$rootfs/opt/netatmo-welcome-local/libdeep_filter_ladspa.so" "$ctx/payload/opt/netatmo-welcome-local/"
+install -m 0644 "$rootfs/opt/netatmo-welcome-local/libcamnoise.so" "$ctx/payload/opt/netatmo-welcome-local/"
 install -m 0644 "$script_dir/../../LICENSE" "$ctx/payload/usr/share/doc/netatmo-welcome-local/copyright"
 install -m 0644 "$script_dir/../../THIRD_PARTY_NOTICES.md" "$ctx/payload/usr/share/doc/netatmo-welcome-local/"
 install -m 0644 "$script_dir/../../config/netatmo-welcome-local.service" "$ctx/payload/usr/lib/systemd/system/"

@@ -433,7 +433,7 @@ impl NativeController {
         }
         // Validate the exact enhancement recipe using the same environment as the engine.
         let filter = FILTER.replace(
-            "/opt/netatmo-welcome-local/libdeep_filter_ladspa.so",
+            crate::PLUGIN_PATH,
             &native_plugin_path(&self.bin)?,
         );
         let mut cmd = Process::new("ffmpeg");

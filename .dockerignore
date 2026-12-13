@@ -11,5 +11,5 @@
 !scripts/entrypoint.sh
 !vendor/
 !vendor/go2rtc
-!vendor/libdeep_filter_ladspa.so
+!vendor/libcamnoise.so
 !Dockerfile

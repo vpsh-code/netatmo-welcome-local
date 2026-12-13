@@ -20,16 +20,16 @@ for path in /opt/netatmo-welcome-local /var/lib/netatmo-welcome-local /etc/syste
 done
 ! getent passwd netatmolocal >/dev/null || fail 'Existing netatmolocal user; use a clean host.'
 if ss -H -ltnu | awk '$5 ~ /:(1984|1986|8554|8555|8558|8559|8443|8444)$/ {found=1} END{exit !found}'; then fail 'Required port already in use; no services changed.'; fi
-for f in netatmo-local libdeep_filter_ladspa.so; do
+for f in netatmo-local libcamnoise.so; do
   result=$(ldd "./$f") || fail "Cannot load $f"
   [[ $result != *'not found'* ]] || fail "Missing library for $f"
 done
 ./netatmo-local --version
-ffmpeg -hide_banner -v error -f lavfi -i 'anullsrc=r=48000:cl=mono' -t 1 -af "ladspa=file=./libdeep_filter_ladspa.so:plugin=deep_filter_mono:controls=100|-10|30|20|0|0.02" -f null - || fail 'DeepFilterNet load test failed'
+ffmpeg -hide_banner -v error -f lavfi -i 'anullsrc=r=16000:cl=mono' -t 1 -af "ladspa=file=./libcamnoise.so:plugin=camnoise_mono:controls=40|0" -f null - || fail 'Camera-noise filter load test failed'
 useradd --system --user-group --no-create-home --shell /usr/sbin/nologin netatmolocal
 install -d -m 0755 /opt/netatmo-welcome-local
 install -m 0755 go2rtc netatmo-local /opt/netatmo-welcome-local/
-install -m 0644 libdeep_filter_ladspa.so versions.lock THIRD_PARTY_NOTICES.md /opt/netatmo-welcome-local/
+install -m 0644 libcamnoise.so versions.lock THIRD_PARTY_NOTICES.md /opt/netatmo-welcome-local/
 install -d -o netatmolocal -g netatmolocal -m 0700 /var/lib/netatmo-welcome-local
 runuser -u netatmolocal -- /opt/netatmo-welcome-local/netatmo-local init
 install -m 0644 netatmo-welcome-local.service netatmo-welcome-apple.service /etc/systemd/system/
