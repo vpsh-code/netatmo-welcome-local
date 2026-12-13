@@ -10,8 +10,6 @@ This project is unofficial. Netatmo and Welcome are trademarks of Netatmo; Apple
 |---|---|---|---|---|
 | **go2rtc** (media server and HomeKit client) | 1.10.0, commit `e220416fd477324be6d4e85491b1b2903a8bf4ee`, with local patches | MIT | Copyright (c) 2022 Alexey Khit and contributors | https://github.com/AlexxIT/go2rtc |
 | **FFmpeg** (audio and video processing) | 7.1.6, compact build | LGPL-2.1-or-later | Copyright (c) 2000-2026 the FFmpeg developers | https://ffmpeg.org/releases/ffmpeg-7.1.6.tar.xz (SHA-256 `d1406dea139dba8b99409d78222272fe25fe30cc5dad7e11c70874f45e4ed17f`) |
-| **DeepFilterNet** (noise suppression plugin and model weights) | 0.5.7-pre, commit `7b14b895fe7fc42cab72b4a4c1e49c982bd6404b`, with a small local patch | MIT OR Apache-2.0 (code and model weights, per the upstream README) | Copyright (c) 2021 Hendrik Schröter | https://github.com/Rikorose/DeepFilterNet |
-| **tract** (neural-network inference used inside the DeepFilterNet plugin) | with a local override of `tract-linalg` | MIT OR Apache-2.0 | Sonos, Inc. and contributors | https://github.com/sonos/tract |
 | **libopus** | 1.5.2 | BSD-3-Clause | The Xiph.Org Foundation, Broadcom and other contributors | https://opus-codec.org/ |
 | **GNU C Library** (libc, libm, dynamic loader) | 2.41 (Debian 13) | LGPL-2.1-or-later | The GNU C Library contributors | https://sources.debian.org/src/glibc/ |
 | **GCC runtime** (libgcc_s) | GCC 14 (Debian 13) | GPL-3.0-or-later with the GCC Runtime Library Exception | Free Software Foundation | https://sources.debian.org/src/gcc-14/ |
@@ -20,9 +18,9 @@ This project is unofficial. Netatmo and Welcome are trademarks of Netatmo; Apple
 
 ### What we changed
 
+- **Camera-noise filter** (`audio/`) is Welcome Local's own code, under the project licence. The 0.1.24-preview image instead contains DeepFilterNet 0.5.7-pre and tract (both MIT OR Apache-2.0); its `/licenses` folder carries their notices.
 - **go2rtc** carries small patches: Opus sample-rate matching for browsers, a `camera-led` subcommand, and HomeKit session fixes. The patches and the exact upstream commit are recorded in the private development repository and are available on request. A related upstream audio patch is go2rtc pull request #2550.
 - **FFmpeg** is unmodified upstream source, built with the configure options below.
-- **DeepFilterNet** is built from the upstream repository at the commit above.
 
 ### FFmpeg (LGPL) and your rights
 
@@ -40,10 +38,6 @@ The FFmpeg in the image is a separate executable, built from the unmodified upst
 ```
 
 The C library and GCC runtime are the unmodified Debian packages; their source is available from the addresses above.
-
-### Please cite DeepFilterNet
-
-If you use the noise suppression in research, cite the DeepFilterNet papers: Schröter, Escalante-B., Rosenkranz, Maier, "DeepFilterNet: A Low Complexity Speech Enhancement Framework for Full-Band Audio based on Deep Filtering" (ICASSP 2022, arXiv:2110.05588); "DeepFilterNet2: Towards Real-Time Speech Enhancement on Embedded Devices for Full-Band Audio" (IWAENC 2022, arXiv:2205.05474); "DeepFilterNet: Perceptually Motivated Real-Time Speech Enhancement" (INTERSPEECH 2023, arXiv:2305.08227).
 
 ## Rust crates compiled into the controller
 

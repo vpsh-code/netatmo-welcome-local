@@ -271,3 +271,23 @@ The target of 15–20 MB remains open. `go2rtc` and DeepFilterNet weights total 
 - [Native Opus](../research/opus-lab/README.md) handles packet files without FFmpeg. It measured 0.972 aligned correlation on synthetic speech, while its peak level still differed from the current filter. It remains a prototype.
 - [Direct video routing](../research/stream-lab/README.md) exercises a separate raw video edge and audio transform. The isolated RTSP/WebRTC test passed, but product integration and end-device latency remain unmeasured.
 - The [acceptance suite](../research/acceptance/README.md) records synthetic fixture results and cannot prove rendered latency or perceptual quality.
+
+## 2026-12-13: camera-noise filter replaces DeepFilterNet (production)
+
+Deployed on Frigate CT 117 as `welcome-local:camnoise-2026-12-13` for Welcome Local and Apple Home.
+It reuses the previous image's go2rtc, FFmpeg and libraries byte for byte; the controller and the
+filter are new.
+
+| Measurement | Before | After |
+|---|---:|---:|
+| Installed bytes | 34,599,352 | 25,342,944 |
+| Audio filter plugin | 9,269,456 | 14,336 |
+| Audio process CPU, per camera (one core) | 12.0–12.8% | 4.4–4.5% |
+| Audio process memory (PSS) | 13.9 MB | 7.6–7.8 MB |
+| Quietest moment on the live feed, camera then enhanced | | -50 and -51 dBFS, then -69 and -68 dBFS |
+
+Method, noise and preservation measurements, and limits are in
+[CAMERA-NOISE-FILTER.md](CAMERA-NOISE-FILTER.md). After deployment all four streams delivered audio and
+Frigate read both cameras at 5 fps. Apple Home was checked only as far as the service starting and
+listening, not from a phone. The DeepFilterNet build sources stay in the tree because the inference
+experiments under `research/` use them; the app no longer builds or ships them.
