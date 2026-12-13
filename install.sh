@@ -42,7 +42,7 @@ say() { printf '%s\n' "$*"; }
 macos_native() {
   version=${WELCOME_VERSION:-0.1.26-preview}
   case "$(uname -m)" in arm64) arch=arm64 ;; *) say "Welcome for Mac needs an Apple Silicon Mac (M1 or newer). This one is $(uname -m)."; exit 1 ;; esac
-  base=${WELCOME_RELEASE_URL:-https://github.com/vpsh-code/welcome-local/releases/download/v$version}
+  base=${WELCOME_RELEASE_URL:-https://github.com/vpsh-code/netatmo-welcome-local/releases/download/v$version}
   pkg=welcome-local-$version-macos-$arch
   home_dir=$HOME/.welcome-local
   agent=$HOME/Library/LaunchAgents/local.welcome.app.plist

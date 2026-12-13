@@ -6,6 +6,7 @@
 
 ## Unreleased
 
+- The project is now Netatmo Welcome Local, at `github.com/vpsh-code/netatmo-welcome-local`. Old links redirect; the Docker image keeps its name.
 - Stronger camera-noise removal by default (`controls=80|6|12`), chosen by listening on the real cameras. Faint sounds are thinned more than before; see [settings](docs/CAMERA-NOISE-FILTER.md#settings). Saved recipes from 0.1.25 and 0.1.26 move over at startup; edited ones are left alone.
 
 ## 0.1.26-preview
