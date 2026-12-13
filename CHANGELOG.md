@@ -4,6 +4,10 @@
 
 - Reduce installed image size and media processing resource use while preserving GUI and CLI workflows, Apple Home, enhanced audio and H.264. See the [0.1.24 preview release notes](docs/releases/0.1.24-preview.md) for measurements and scope.
 
+## Unreleased
+
+- The camera-noise filter accepts up to 80 dB removal depth and an optional safety-check margin, for stronger removal on a camera where noise is still audible. Default settings and output are unchanged. See [stronger removal](docs/CAMERA-NOISE-FILTER.md#stronger-removal-for-your-own-camera).
+
 ## 0.1.26-preview
 
 - The camera-noise filter cuts no more than the noise it actually hears, so a camera without that noise keeps its faint sounds. See the [release notes](docs/releases/0.1.26-preview.md).
