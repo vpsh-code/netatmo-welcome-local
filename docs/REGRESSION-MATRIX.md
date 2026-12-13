@@ -258,3 +258,12 @@ explicit request. Physical acceptance and Rust build remain pending.
 - Synthetic 1080p24 test decoded 192 frames and 400 enhanced audio packets in eight seconds.
 - Two physical cameras delivered video and stereo Opus to recorder and Apple relay readers. JPEG conversion passed for both.
 - End-device playback, new pairing, radio provisioning, light control and sustained display latency remain hardware acceptance items.
+
+### Offline media experiments
+
+The acceptance runner checks controller behavior, helper framing,
+installation dry runs, invalid light commands, decoded RTSP picture
+identity and packet timing, then WebRTC reception. Go race tests cover
+split relay delivery and cleanup. The synthetic speech comparison still
+shows different peaks. No production switch to native audio is approved
+by these tests.

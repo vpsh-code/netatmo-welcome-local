@@ -230,3 +230,23 @@ packet assembly path and 16-byte function alignment. The
 optimization, feature lists, enhanced audio, snapshots and the combined
 image. No versions changed in this step. Component measurements do not
 establish whole-system CPU, memory or display latency improvements.
+
+## 2026-12-13 — Follow-up experiments, offline only
+
+The second Linux image measured 34,599,352 installed bytes. The 2,096-byte
+difference includes 256 bytes from the revised plugin and 1,840 from the
+controller compared with the deployed artifact. On the same build host
+the controller change alone saved 1,040 bytes. Build environment differences
+affect the remaining 800 bytes. No additional size gain is attributed to
+the separate streaming or native audio prototypes.
+
+- [Shared SHA-512 implementation](../research/size-lab/RESULTS.md) reuses the TLS dependency and preserves the Apple setup ID and panic behavior.
+- [Neural inference](../research/inference-lab/README.md) compares 256 stateful hops with the pinned weights. The single-kernel variant matched every tested value.
+- Four alternating synthetic comparisons with the original plugin returned identical decoded PCM. Median CPU seconds per eight seconds of audio were 0.335 vs 0.303, 0.302 vs 0.273, 0.315 vs 0.279 and 0.326 vs 0.278. Peak RSS varied in both directions. A separate 30-second camera recording produced identical encoded transport stream hashes.
+- [Native Opus](../research/opus-lab/README.md) runs without FFmpeg on packet files. Speech peaks still differ. The image retains FFmpeg.
+- [Direct video routing](../research/stream-lab/README.md) separates the audio transform from the raw video path in a go2rtc test. The [acceptance suite](../research/acceptance/README.md) also exercises this design through two RTSP producers and WebRTC in an isolated container.
+
+The second image delivered 192 combined and 182 split decoded frames in
+separate eight-second runs. All captured pictures matched consecutive source
+frames, with 400 Opus packets each. Initial acquisition varied. No sustained
+memory or rendered latency improvement has been established.

@@ -284,3 +284,11 @@ two-camera test the recorder restarted both readers and discarded a
 segment per camera. Processing resumed without restarting the recorder.
 Plan for a recording gap during upgrades. Physical phone playback and
 camera-to-display latency have not been verified for this build.
+
+### Research-only audio and video paths
+
+The first native Opus prototype downmixes to mono and differs from the
+production limiter. Split feed startup varies and lip sync has yet to
+be measured. A sanitizer build reported a 152-byte descriptor allocation
+on unload with the existing LADSPA library. A separate candidate reclaims
+the descriptor. See research/inference-lab for the isolated build.
