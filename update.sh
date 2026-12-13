@@ -20,7 +20,7 @@ for a in "$@"; do
 done
 say() { printf '%s\n' "$*"; }
 run() { if [ "$dry" = yes ]; then say "  would run: $*"; else "$@"; fi; }
-raw=${WELCOME_RAW:-https://raw.githubusercontent.com/vpsh-code/welcome-local/main}
+raw=${WELCOME_RAW:-https://raw.githubusercontent.com/vpsh-code/netatmo-welcome-local/main}
 files="install.sh update.sh pair.sh doctor.sh stop.sh"
 
 # 1. The helper scripts. A git clone pulls; a folder of copied files downloads them again.

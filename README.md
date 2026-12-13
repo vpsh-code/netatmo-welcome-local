@@ -30,8 +30,8 @@ The camera already speaks a local protocol (HomeKit). Welcome Local uses it. **N
 You need an **Apple Silicon Mac** or a **Linux computer with Docker or Podman**.
 
 ```sh
-git clone https://github.com/vpsh-code/welcome-local
-cd welcome-local
+git clone https://github.com/vpsh-code/netatmo-welcome-local
+cd netatmo-welcome-local
 ./install.sh
 ```
 
@@ -87,7 +87,7 @@ With a Bluetooth adapter, add `--wifi` and it does the Wi-Fi setup first (`./pai
 On the same machine, with Frigate in Docker:
 
 ```sh
-git clone https://github.com/vpsh-code/welcome-local && cd welcome-local
+git clone https://github.com/vpsh-code/netatmo-welcome-local && cd netatmo-welcome-local
 echo BRIDGE_IP=172.17.0.1 > .env      # your Frigate network's gateway
 docker compose -f compose.yaml -f compose.frigate.yaml up -d
 ./pair.sh --name door                 # prints the Frigate lines
