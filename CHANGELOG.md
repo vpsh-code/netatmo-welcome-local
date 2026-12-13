@@ -4,6 +4,10 @@
 
 - Reduce installed image size and media processing resource use while preserving GUI and CLI workflows, Apple Home, enhanced audio and H.264. See the [0.1.24 preview release notes](docs/releases/0.1.24-preview.md) for measurements and scope.
 
+## 0.1.26-preview
+
+- The camera-noise filter cuts no more than the noise it actually hears, so a camera without that noise keeps its faint sounds. See the [release notes](docs/releases/0.1.26-preview.md).
+
 ## 0.1.25-preview
 
 See the [0.1.25 preview release notes](docs/releases/0.1.25-preview.md).

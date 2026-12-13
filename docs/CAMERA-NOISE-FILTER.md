@@ -24,8 +24,12 @@ on real camera noise it turned a cricket down by 21 dB, an alarm by 22 dB and br
    decision-directed estimate (Ephraim and Malah, 1984) and a second pass that keeps short sounds
    intact (Plapous, Marro and Scalart, 2006).
 
-The fingerprint is fixed. The filter never learns from live audio, so a sound that goes on for an
-hour is never slowly mistaken for noise. It is 14 KB of plain C (`audio/camnoise.c`), with no model
+4. **Check that the noise is really there.** The filter also tracks the quietest moment of each
+   frequency over the last 6 seconds. It never cuts more than that shows: a camera with less noise,
+   or none, is left alone.
+
+The live audio can only lower the fingerprint, never raise it, so a sound that goes on for an hour
+is never slowly learned as noise beyond what the fingerprint already holds. It is 14 KB of plain C (`audio/camnoise.c`), with no model
 weights and no dependencies beyond the C library.
 
 ## What was measured
@@ -40,6 +44,8 @@ weights and no dependencies beyond the C library.
 
 - **Noise removed:** 38 to 39 dB in quiet moments on both cameras, using recordings made after the
   fingerprint and not used to build it.
+- **A camera without the noise:** faint sounds (-60 dBFS) lose 0.3 dB, and 0.6 dB in the worst
+  tenth of clips. Without step 4 (release 0.1.25) they lost 6 dB, and 30 dB in the worst tenth.
 - **On the live feeds** after deployment, the quietest moment was about -50 dBFS from the camera and
   -69 dBFS enhanced, even though the enhanced stream is also boosted by 20 dB.
 - **Other sounds:** kept within 0.6 dB on average across recordings of crickets, birds, rain,
@@ -49,9 +55,11 @@ weights and no dependencies beyond the C library.
 
 - DeepFilterNet was quieter in an empty room (near digital silence). This filter can leave a faint
   residue, the price of not deleting real sounds.
+- A faint sound that never pauses, such as a steady tone quieter than the camera's noise, is cut
+  as if it were noise.
 - It removes the camera's noise only. A fan or an air conditioner is a real sound and stays.
 - The fingerprint comes from two NSC01 cameras. They differed from each other by 3 to 4 dB per
-  frequency, so another unit may keep a little more noise.
+  frequency, so a noisier unit keeps the excess.
 - The camera sends nothing above 8 kHz, so the filter works at 16 kHz and adds 32 ms of delay.
 - **Original** audio is always one click away.
 
@@ -68,5 +76,5 @@ The script needs numpy, scipy and soundfile. There is no in-app calibration yet.
 
 ## Which releases have it
 
-The filter is in `0.1.25-preview` and later. Releases up to `0.1.24-preview` use DeepFilterNet. Existing setups move to the new filter by themselves the first time the new
+The filter is in `0.1.25-preview` and later; the check in step 4 is in `0.1.26-preview`. Releases up to `0.1.24-preview` use DeepFilterNet. Existing setups move to the new filter by themselves the first time the new
 version starts; streams you edited by hand are not touched.
