@@ -432,10 +432,7 @@ impl NativeController {
             return Ok(());
         }
         // Validate the exact enhancement recipe using the same environment as the engine.
-        let filter = FILTER.replace(
-            crate::PLUGIN_PATH,
-            &native_plugin_path(&self.bin)?,
-        );
+        let filter = FILTER.replace(crate::PLUGIN_PATH, &native_plugin_path(&self.bin)?);
         let mut cmd = Process::new("ffmpeg");
         self.ffmpeg_env(&mut cmd)?;
         let status = cmd

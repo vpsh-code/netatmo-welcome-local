@@ -71,7 +71,7 @@ def main(api, rtsp, image):
         raise RuntimeError("check relay count or image digest")
     source = (Path(__file__).resolve().parents[1] / "src/main.rs").read_text()
     recipe = source.split('const FILTER: &str = "', 1)[1].split('"', 1)[0]
-    if not recipe.startswith("aresample="):
+    if "ladspa=file=" not in recipe:
         raise RuntimeError("missing filter")
     base = f"rtsp://127.0.0.1:{int(rtsp)}/"
     for index, key in enumerate(raw):
