@@ -50,7 +50,7 @@ docker build --platform linux/amd64 --tag "$image" "$ctx" >/dev/null
 # Catch mismatched libc versions and missing encoder/plugin symbols offline.
 docker run --rm --network none --read-only --cap-drop ALL --security-opt=no-new-privileges \
   --entrypoint /usr/bin/ffmpeg "$image" -v error -f lavfi -i sine=d=1 \
-  -af 'aresample=16000,ladspa=file=/opt/netatmo-welcome-local/libcamnoise.so:plugin=camnoise_mono:controls=40|0,aresample=48000' \
+  -af 'aresample=16000,ladspa=file=/opt/netatmo-welcome-local/libcamnoise.so:plugin=camnoise_mono:controls=80|6|12,aresample=48000' \
   -c:a libopus -f null -
 echo "built $image"
 total=$(find "$root" -type f -printf '%s\n' | awk '{s+=$1} END {print s}')

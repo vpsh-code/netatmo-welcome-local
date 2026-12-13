@@ -31,7 +31,11 @@ pub const PLUGIN_FILE: &str = if cfg!(target_os = "macos") {
 pub const PLUGIN_PATH: &str = "/opt/netatmo-welcome-local/libcamnoise.so";
 // The camera-noise filter works at 16 kHz on the untouched signal, before any gain: its noise
 // fingerprint is measured at the camera's own level. The camera sends nothing above 8 kHz.
-const FILTER: &str = "aformat=channel_layouts=mono,aresample=16000,ladspa=file=/opt/netatmo-welcome-local/libcamnoise.so:plugin=camnoise_mono:controls=40|0,aresample=48000,highpass=f=150,volume=20dB,alimiter=limit=0.9:level=0,acompressor=threshold=0.035:ratio=4:attack=5:release=200:makeup=2,alimiter=limit=0.9:level=0";
+const FILTER: &str = "aformat=channel_layouts=mono,aresample=16000,ladspa=file=/opt/netatmo-welcome-local/libcamnoise.so:plugin=camnoise_mono:controls=80|6|12,aresample=48000,highpass=f=150,volume=20dB,alimiter=limit=0.9:level=0,acompressor=threshold=0.035:ratio=4:attack=5:release=200:makeup=2,alimiter=limit=0.9:level=0";
+/// Depth, strength and check margin: chosen by listening on the real cameras.
+const CONTROLS: &str = "controls=80|6|12,";
+/// What 0.1.25 and 0.1.26 saved.
+const OLD_CONTROLS: &str = "controls=40|0,";
 /// The DeepFilterNet chain used up to 0.1.24, split around its plugin path.
 const OLD_HEAD: &str = "aresample=48000,aformat=channel_layouts=mono,highpass=f=150,volume=20dB,alimiter=limit=0.9:level=0,ladspa=file=";
 const OLD_TAIL: &str = ":plugin=deep_filter_mono:controls=100|-10|30|20|0|0.02,acompressor=threshold=0.035:ratio=4:attack=5:release=200:makeup=2,alimiter=limit=0.9:level=0";
@@ -692,8 +696,8 @@ fn upgrade_buffering(path: &Path) -> Result<usize> {
     }
     Ok(count)
 }
-/// Move saved streams from the DeepFilterNet chain to the camera-noise filter. Only a recipe
-/// this app wrote is replaced, and only when the new plugin is where the old one was.
+/// Move saved streams from the DeepFilterNet chain, or the earlier filter settings, to the current
+/// recipe. Only a recipe this app wrote is replaced, and only when the plugin is in place.
 fn upgrade_filter(path: &Path, installed: impl Fn(&str) -> bool) -> Result<usize> {
     let (old, mut cfg) = load(path)?;
     let Some(streams) = cfg.get_mut("streams").and_then(Value::as_mapping_mut) else {
@@ -709,6 +713,14 @@ fn upgrade_filter(path: &Path, installed: impl Fn(&str) -> bool) -> Result<usize
         }
         let head = format!("ffmpeg:{name}_local#video=copy#audio=opus#raw=-af {OLD_HEAD}");
         let replacement = |recipe: &str| {
+            if let Some((plugin, _)) = recipe
+                .split_once("ladspa=file=")
+                .and_then(|(_, rest)| rest.split_once(":plugin=camnoise_mono:"))
+            {
+                let current = enhanced(name).replace(PLUGIN_PATH, plugin);
+                let earlier = recipe == current.replace(CONTROLS, OLD_CONTROLS);
+                return (earlier && installed(plugin)).then_some(current);
+            }
             let (plugin, suffix) = recipe.strip_prefix(&head)?.split_once(OLD_TAIL)?;
             let buffered = " -max_interleave_delta 100000 -flush_packets 1 -muxdelay 0";
             if suffix.strip_suffix(buffered).unwrap_or(suffix) != " -ar 48000 -ac 2" {
@@ -1748,7 +1760,7 @@ mod tests {
     fn audio() {
         assert!(enhanced("entrance").contains("#video=copy#audio=opus#raw=-af"));
         assert!(FILTER.contains(PLUGIN_PATH));
-        assert!(FILTER.contains("plugin=camnoise_mono:controls=40|0,"));
+        assert!(FILTER.contains(&format!("plugin=camnoise_mono:{CONTROLS}")));
         assert!(
             enhanced("entrance")
                 .ends_with("-max_interleave_delta 100000 -flush_packets 1 -muxdelay 0")
@@ -1873,9 +1885,15 @@ mod tests {
         );
         streams.insert(key("hall_enhanced"), key(&recipe("hall", installed)));
         streams.insert(key("custom_enhanced"), key("custom recipe"));
+        streams.insert(
+            key("den_enhanced"),
+            key(&enhanced("den").replace(CONTROLS, OLD_CONTROLS)),
+        );
+        let tuned = enhanced("attic").replace(CONTROLS, "controls=60|3,");
+        streams.insert(key("attic_enhanced"), key(&tuned));
         save(&path, &old, &cfg).unwrap();
         assert_eq!(upgrade_filter(&path, |_| false).unwrap(), 0);
-        assert_eq!(upgrade_filter(&path, |_| true).unwrap(), 2);
+        assert_eq!(upgrade_filter(&path, |_| true).unwrap(), 3);
         assert_eq!(upgrade_filter(&path, |_| true).unwrap(), 0);
         let (_, updated) = load(&path).unwrap();
         // The new plugin keeps the old one's folder; its file name depends on the platform.
@@ -1894,6 +1912,14 @@ mod tests {
         assert_eq!(
             updated["streams"]["custom_enhanced"].as_str(),
             Some("custom recipe")
+        );
+        assert_eq!(
+            updated["streams"]["den_enhanced"].as_str(),
+            Some(enhanced("den").as_str())
+        );
+        assert_eq!(
+            updated["streams"]["attic_enhanced"].as_str(),
+            Some(tuned.as_str())
         );
         fs::remove_dir_all(dir).unwrap();
     }

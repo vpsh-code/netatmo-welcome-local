@@ -6,7 +6,7 @@
 
 ## Unreleased
 
-- The camera-noise filter accepts up to 80 dB removal depth and an optional safety-check margin, for stronger removal on a camera where noise is still audible. Default settings and output are unchanged. See [stronger removal](docs/CAMERA-NOISE-FILTER.md#stronger-removal-for-your-own-camera).
+- Stronger camera-noise removal by default (`controls=80|6|12`), chosen by listening on the real cameras. Faint sounds are thinned more than before; see [settings](docs/CAMERA-NOISE-FILTER.md#settings). Saved recipes from 0.1.25 and 0.1.26 move over at startup; edited ones are left alone.
 
 ## 0.1.26-preview
 

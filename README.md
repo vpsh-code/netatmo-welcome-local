@@ -1,4 +1,4 @@
-# Welcome Local
+# Netatmo Welcome Local
 
 <img src="assets/welcome-icon.svg" width="72" align="right" alt="">
 

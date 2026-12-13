@@ -25,7 +25,7 @@ for f in netatmo-local libcamnoise.so; do
   [[ $result != *'not found'* ]] || fail "Missing library for $f"
 done
 ./netatmo-local --version
-ffmpeg -hide_banner -v error -f lavfi -i 'anullsrc=r=16000:cl=mono' -t 1 -af "ladspa=file=./libcamnoise.so:plugin=camnoise_mono:controls=40|0" -f null - || fail 'Camera-noise filter load test failed'
+ffmpeg -hide_banner -v error -f lavfi -i 'anullsrc=r=16000:cl=mono' -t 1 -af "ladspa=file=./libcamnoise.so:plugin=camnoise_mono:controls=80|6|12" -f null - || fail 'Camera-noise filter load test failed'
 useradd --system --user-group --no-create-home --shell /usr/sbin/nologin netatmolocal
 install -d -m 0755 /opt/netatmo-welcome-local
 install -m 0755 go2rtc netatmo-local /opt/netatmo-welcome-local/
