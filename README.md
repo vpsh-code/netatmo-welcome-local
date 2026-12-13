@@ -22,7 +22,7 @@ The camera already speaks a local protocol (HomeKit). Welcome Local uses it. **N
 
 - ⚡ **Near real-time.** Video comes straight from the camera and is not re-encoded. A network cable works best; Wi-Fi can occasionally stutter. <sub>Judged by eye; delay is not yet measured.</sub>
 - 🔊 **Camera noise, removed.** A custom filter fingerprints the Netatmo Welcome's own hiss and hum and cuts just that, so crickets, alarms and breaking glass are still heard, and quiet sounds are boosted. It is 14 KB, and **Original** is one click away. [How it works](docs/CAMERA-NOISE-FILTER.md).
-- 🪶 **Light.** About 20 MB to download (Linux). One 1080p camera used about 11% of one CPU core in a [synthetic test](docs/releases/0.1.24-preview.md).
+- 🪶 **Light.** About 11 MB to download (Linux), 9 MB on a Mac. One 1080p camera used about 11% of one CPU core in a [synthetic test](docs/releases/0.1.24-preview.md).
 - 🔌 **Fits your setup.** Feeds [Frigate](#-use-it-with-frigate) and, experimentally, [Apple Home](#-add-a-camera-to-apple-home).
 
 ## 🚀 Start
