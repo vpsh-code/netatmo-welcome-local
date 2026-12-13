@@ -4,7 +4,10 @@
 
 - Reduce installed image size and media processing resource use while preserving GUI and CLI workflows, Apple Home, enhanced audio and H.264. See the [0.1.24 preview release notes](docs/releases/0.1.24-preview.md) for measurements and scope.
 
-## Unreleased
+## 0.1.25-preview
+
+See the [0.1.25 preview release notes](docs/releases/0.1.25-preview.md).
+
 - **Custom camera-noise filter.** It fingerprints the Netatmo Welcome camera's own hiss and hum and cuts it, replacing DeepFilterNet in the enhanced audio. Real sounds such as crickets, alarms and breaking glass are no longer removed. The plugin shrank from 9,269,456 to 14,336 bytes and the Linux image from 34,599,352 to 25,342,944 installed bytes; on the production host each camera's audio process fell from 12–13% to 4.5% of a core and from 13.9 to 7.7 MB. Saved settings move over at startup. See [how it works](docs/CAMERA-NOISE-FILTER.md).
 - Linux amd64 media image `welcome-local:optimized-2026-12-13` contains 34,599,352 installed file bytes (34.599 MB). Docker image metadata reports 34,599,408 bytes. It includes a smaller FFmpeg build, less H.264 packet copying, and cleanup of the LADSPA descriptor. The image is running in production on CT 117. Controller and Go sources passed Linux and macOS CI. See [optimization measurements](docs/OPTIMIZATIONS.md) for what changed and what remains an experiment.
 - Research prototypes for native Opus, split video routing and faster inference are available under `research/`. Their CPU and memory results are measured on test workloads. The production media path continues to use FFmpeg and the validated filter.

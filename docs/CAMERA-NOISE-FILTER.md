@@ -68,6 +68,5 @@ The script needs numpy, scipy and soundfile. There is no in-app calibration yet.
 
 ## Which releases have it
 
-The filter is in the source and will be in the next release. The `0.1.24-preview` downloads still
-use DeepFilterNet. Existing setups move to the new filter by themselves the first time the new
+The filter is in `0.1.25-preview` and later. Releases up to `0.1.24-preview` use DeepFilterNet. Existing setups move to the new filter by themselves the first time the new
 version starts; streams you edited by hand are not touched.
