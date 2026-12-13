@@ -4,6 +4,12 @@
 
 - Reduce installed image size and media processing resource use while preserving GUI and CLI workflows, Apple Home, enhanced audio and H.264. See the [0.1.24 preview release notes](docs/releases/0.1.24-preview.md) for measurements and scope.
 
+## 0.1.28-preview
+
+See the [release notes](docs/releases/0.1.28-preview.md).
+
+- **iPhone live view in Frigate works again.** Enhanced streams now carry the H.264 decoder settings (`sprop-parameter-sets`); without them Frigate fell back to its low-bandwidth mode on iPhones. The compact FFmpeg introduced in 0.1.24 was built without the `extract_extradata` filter.
+
 ## 0.1.27-preview
 
 See the [release notes](docs/releases/0.1.27-preview.md).
