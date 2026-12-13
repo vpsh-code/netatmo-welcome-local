@@ -1,5 +1,7 @@
 # Upstream Provenance
 
+The DeepFilterNet entries below are no longer part of the app; they are kept for the experiments under `research/`.
+
 The exact upstream revisions are stored in:
 
 - patches/go2rtc/upstream.commit

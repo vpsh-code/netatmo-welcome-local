@@ -1,0 +1,73 @@
+# The camera-noise filter
+
+The Netatmo Welcome adds its own hiss and hum to everything its microphone records. Welcome Local
+has a custom filter for exactly that: it **fingerprints the camera's own noise and cuts it**, and
+leaves the rest of the room alone. A cricket, an alarm or breaking glass stays audible, because none
+of them matches the fingerprint.
+
+## Why not a general noise remover
+
+Up to 0.1.24 the enhanced audio used DeepFilterNet, a good neural network for *voices*. Its job is
+to keep speech and remove everything else, which is the wrong job for a home camera. In a test mix
+on real camera noise it turned a cricket down by 21 dB, an alarm by 22 dB and breaking glass by
+15 dB. The new filter left all three within 2 dB.
+
+## How it works
+
+1. **Fingerprint.** With the room quiet, what the camera sends is its own noise. Its average
+   strength at 257 frequencies, measured over 3 seconds, is the fingerprint. Two cameras were
+   measured and the stronger value kept at each frequency (`audio/noise_profile.h`).
+2. **Compare.** Every 16 ms the incoming sound is split into the same frequencies (short-time
+   Fourier transform).
+3. **Cut.** Where a frequency holds nothing beyond the fingerprint, it is turned down by up to
+   40 dB. Where something stands out, it passes. The gain is a Wiener filter with a
+   decision-directed estimate (Ephraim and Malah, 1984) and a second pass that keeps short sounds
+   intact (Plapous, Marro and Scalart, 2006).
+
+The fingerprint is fixed. The filter never learns from live audio, so a sound that goes on for an
+hour is never slowly mistaken for noise. It is 14 KB of plain C (`audio/camnoise.c`), with no model
+weights and no dependencies beyond the C library.
+
+## What was measured
+
+| | DeepFilterNet | Camera-noise filter |
+|---|---:|---:|
+| Filter plugin | 9,269,456 bytes | 14,336 bytes |
+| Installed Linux image | 34.6 MB | 25.3 MB |
+| Compressed image | about 19 MB | about 11 MB |
+| CPU per camera, one core of an i5-6500T | 12 to 13% | 4.5% |
+| Memory per audio process (PSS) | 13.9 MB | 7.7 MB |
+
+- **Noise removed:** 38 to 39 dB in quiet moments on both cameras, using recordings made after the
+  fingerprint and not used to build it.
+- **On the live feeds** after deployment, the quietest moment was about -50 dBFS from the camera and
+  -69 dBFS enhanced, even though the enhanced stream is also boosted by 20 dB.
+- **Other sounds:** kept within 0.6 dB on average across recordings of crickets, birds, rain,
+  alarms, sirens, glass, footsteps, knocks, a dog and a crying baby mixed with camera noise.
+
+## Limits
+
+- DeepFilterNet was quieter in an empty room (near digital silence). This filter can leave a faint
+  residue, the price of not deleting real sounds.
+- It removes the camera's noise only. A fan or an air conditioner is a real sound and stays.
+- The fingerprint comes from two NSC01 cameras. They differed from each other by 3 to 4 dB per
+  frequency, so another unit may keep a little more noise.
+- The camera sends nothing above 8 kHz, so the filter works at 16 kHz and adds 32 ms of delay.
+- **Original** audio is always one click away.
+
+## Fingerprinting your own camera
+
+Record a few minutes straight from the camera (48 kHz mono, mostly quiet), then:
+
+```sh
+scripts/make-noise-profile.py audio/noise_profile.h camera1.wav camera2.wav
+scripts/build-camnoise.sh libcamnoise.so
+```
+
+The script needs numpy, scipy and soundfile. There is no in-app calibration yet.
+
+## Which releases have it
+
+The filter is in the source and will be in the next release. The `0.1.24-preview` downloads still
+use DeepFilterNet. Existing setups move to the new filter by themselves the first time the new
+version starts; streams you edited by hand are not touched.

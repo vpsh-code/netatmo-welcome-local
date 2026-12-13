@@ -21,7 +21,7 @@ The camera already speaks a local protocol (HomeKit). Welcome Local uses it. **N
 ![A short path from camera to screen, and audio before and after noise removal](docs/images/benefits.svg)
 
 - ⚡ **Near real-time.** Video comes straight from the camera and is not re-encoded. A network cable works best; Wi-Fi can occasionally stutter. <sub>Judged by eye; delay is not yet measured.</sub>
-- 🔊 **Cleaner sound.** [DeepFilterNet](https://github.com/Rikorose/DeepFilterNet) removes camera hiss and background noise, and quiet sounds are boosted. It is made for voices, so it may also soften other sounds: **Original** is one click away.
+- 🔊 **Camera noise, removed.** A custom filter fingerprints the Netatmo Welcome's own hiss and hum and cuts just that, so crickets, alarms and breaking glass are still heard, and quiet sounds are boosted. It is 14 KB, and **Original** is one click away. [How it works](docs/CAMERA-NOISE-FILTER.md). <sub>In the source and the next release; 0.1.24-preview still uses DeepFilterNet.</sub>
 - 🪶 **Light.** About 20 MB to download (Linux). One 1080p camera used about 11% of one CPU core in a [synthetic test](docs/releases/0.1.24-preview.md).
 - 🔌 **Fits your setup.** Feeds [Frigate](#-use-it-with-frigate) and, experimentally, [Apple Home](#-add-a-camera-to-apple-home).
 
@@ -212,7 +212,7 @@ Mac extras in `~/.welcome-local/`: an empty file `debug-bluetooth` gives a detai
 | 🖥 Page | The interface, on `127.0.0.1:1987` only | `ui/` |
 | 🧠 Controller (Rust) | Setup, pairing, release, recovery | `src/` |
 | 🎬 Media engine | [go2rtc](https://github.com/AlexxIT/go2rtc) with small patches | `patches/go2rtc/` |
-| 🔊 Enhanced audio | FFmpeg + [DeepFilterNet](https://github.com/Rikorose/DeepFilterNet) | `build/ffmpeg/`, `scripts/build-df-plugin.sh` |
+| 🔊 Enhanced audio | FFmpeg + [camera-noise filter](docs/CAMERA-NOISE-FILTER.md) | `build/ffmpeg/`, `audio/` |
 | 📡 Bluetooth helper | Python (Linux), Swift (Mac) | `scripts/platform/`, `helper-macos/` |
 | 🗝 Data folder | Camera keys, owner-only, backed up before any removal | your home folder |
 
@@ -226,7 +226,7 @@ Everything to build it is here.
 cargo test --locked                      # controller tests
 (cd ui && npm ci && npm run build)       # the page
 scripts/build-go2rtc.sh linux amd64 out  # the engine, from the pinned commit + patches
-scripts/build-df-plugin.sh out.so        # the audio filter
+scripts/build-camnoise.sh out.so         # the camera-noise filter
 ```
 
 🍎 Mac builds run on GitHub's free runners: **Actions → "macOS native build" → Run workflow**. `docs/` has the feature list, known problems and an engineering history that records failed experiments, so nobody repeats them.
@@ -235,4 +235,4 @@ scripts/build-df-plugin.sh out.so        # the audio filter
 
 ## 📄 Licence and credits
 
-MIT or Apache-2.0, your choice. Built on go2rtc, FFmpeg (LGPL), DeepFilterNet, libopus and Svelte: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md), [NOTICE.md](NOTICE.md). Security reports: [SECURITY.md](SECURITY.md).
+MIT or Apache-2.0, your choice. Built on go2rtc, FFmpeg (LGPL), libopus and Svelte: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md), [NOTICE.md](NOTICE.md). Security reports: [SECURITY.md](SECURITY.md).

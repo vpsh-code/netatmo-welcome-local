@@ -13,7 +13,7 @@ Physical Netatmo camera
   -> encrypted local media transport
   -> go2rtc original stream
   -> FFmpeg video passthrough and audio enhancement
-  -> DeepFilterNet noise suppression
+  -> camera-noise filter (see CAMERA-NOISE-FILTER.md)
   -> enhanced stream
   -> browser, RTSP consumers or virtual Apple Home camera
 
