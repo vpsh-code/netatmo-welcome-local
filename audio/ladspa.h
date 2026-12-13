@@ -16,6 +16,7 @@ typedef int LADSPA_PortDescriptor;
 #define LADSPA_HINT_BOUNDED_ABOVE 0x2
 #define LADSPA_HINT_DEFAULT_0 0x200
 #define LADSPA_HINT_DEFAULT_MAXIMUM 0x140
+#define LADSPA_HINT_DEFAULT_HIGH 0x100
 
 typedef struct {
     int HintDescriptor;

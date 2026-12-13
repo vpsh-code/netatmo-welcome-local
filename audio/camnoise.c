@@ -34,7 +34,8 @@ typedef struct {
     float smooth[BINS], low[WINDOWS][BINS];
     float in[HOP], out[HOP];
     int fill, age, window_now;
-    LADSPA_Data *port[4]; /* in, out, maximum attenuation (dB), noise estimate scale (dB) */
+    /* in, out, maximum attenuation (dB), noise estimate scale (dB), safety check margin (dB) */
+    LADSPA_Data *port[5];
 } Plugin;
 
 static void fft(const Plugin *p, float *re, float *im, int inverse) {
@@ -59,7 +60,7 @@ static void fft(const Plugin *p, float *re, float *im, int inverse) {
             }
 }
 
-static void process_hop(Plugin *p, float floor_gain, float scale) {
+static void process_hop(Plugin *p, float floor_gain, float scale, float trust) {
     float re[NFFT], im[NFFT] = {0}, gain[BINS];
     for (int i = 0; i < HOP; i++) {
         re[i] = p->in_prev[i] * p->window[i];
@@ -84,7 +85,7 @@ static void process_hop(Plugin *p, float floor_gain, float scale) {
         float quietest = p->low[0][f];
         for (int w = 1; w < WINDOWS; w++)
             if (p->low[w][f] < quietest) quietest = p->low[w][f];
-        float present = quietest * MIN_TO_NOISE;
+        float present = quietest * trust;
         float noise = (present < NOISE[f] ? present : NOISE[f]) * scale + 1e-20f;
         float post = power / noise;
         float prio = ALPHA * p->clean[f] / noise + (1 - ALPHA) * (post > 1 ? post - 1 : 0);
@@ -135,35 +136,39 @@ static LADSPA_Handle create(const LADSPA_Descriptor *d, unsigned long rate) {
     return p;
 }
 static void connect_port(LADSPA_Handle h, unsigned long i, LADSPA_Data *data) {
-    if (i < 4) ((Plugin *)h)->port[i] = data;
+    if (i < 5) ((Plugin *)h)->port[i] = data;
 }
 static void run(LADSPA_Handle h, unsigned long count) {
     Plugin *p = h;
     float floor_gain = powf(10.0f, -*p->port[2] / 20.0f);
     float scale = powf(10.0f, *p->port[3] / 10.0f);
+    float trust = MIN_TO_NOISE * powf(10.0f, *p->port[4] / 10.0f);
     for (unsigned long i = 0; i < count; i++) {
         float s = p->port[0][i]; /* read first: the host may use one buffer for in and out */
         p->port[1][i] = p->out[p->fill];
         p->in[p->fill] = s;
         if (++p->fill == HOP) {
-            process_hop(p, floor_gain, scale);
+            process_hop(p, floor_gain, scale, trust);
             p->fill = 0;
         }
     }
 }
 static void cleanup(LADSPA_Handle h) { free(h); }
 
-static const LADSPA_PortDescriptor PORTS[4] = {
+static const LADSPA_PortDescriptor PORTS[5] = {
     LADSPA_PORT_INPUT | LADSPA_PORT_AUDIO, LADSPA_PORT_OUTPUT | LADSPA_PORT_AUDIO,
-    LADSPA_PORT_INPUT | LADSPA_PORT_CONTROL, LADSPA_PORT_INPUT | LADSPA_PORT_CONTROL};
-static const char *const NAMES[4] = {"Input", "Output", "Maximum attenuation (dB)", "Noise scale (dB)"};
-static const LADSPA_PortRangeHint HINTS[4] = {
+    LADSPA_PORT_INPUT | LADSPA_PORT_CONTROL, LADSPA_PORT_INPUT | LADSPA_PORT_CONTROL,
+    LADSPA_PORT_INPUT | LADSPA_PORT_CONTROL};
+static const char *const NAMES[5] = {"Input", "Output", "Maximum attenuation (dB)", "Noise scale (dB)",
+                                     "Safety check margin (dB)"};
+static const LADSPA_PortRangeHint HINTS[5] = {
     {0, 0, 0}, {0, 0, 0},
-    {LADSPA_HINT_BOUNDED_BELOW | LADSPA_HINT_BOUNDED_ABOVE | LADSPA_HINT_DEFAULT_MAXIMUM, 0, 40},
-    {LADSPA_HINT_BOUNDED_BELOW | LADSPA_HINT_BOUNDED_ABOVE | LADSPA_HINT_DEFAULT_0, -12, 12}};
+    {LADSPA_HINT_BOUNDED_BELOW | LADSPA_HINT_BOUNDED_ABOVE | LADSPA_HINT_DEFAULT_HIGH, 0, 80},
+    {LADSPA_HINT_BOUNDED_BELOW | LADSPA_HINT_BOUNDED_ABOVE | LADSPA_HINT_DEFAULT_0, -12, 12},
+    {LADSPA_HINT_BOUNDED_BELOW | LADSPA_HINT_BOUNDED_ABOVE | LADSPA_HINT_DEFAULT_0, 0, 24}};
 static const LADSPA_Descriptor DESCRIPTOR = {
     .UniqueID = 4743, .Label = "camnoise_mono", .Name = "Welcome camera-noise filter",
-    .Maker = "welcome-local", .Copyright = "MIT or Apache-2.0", .PortCount = 4,
+    .Maker = "welcome-local", .Copyright = "MIT or Apache-2.0", .PortCount = 5,
     .PortDescriptors = PORTS, .PortNames = NAMES, .PortRangeHints = HINTS, .instantiate = create,
     .connect_port = connect_port, .activate = activate, .run = run, .cleanup = cleanup};
 
