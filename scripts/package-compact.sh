@@ -47,6 +47,8 @@ ENTRYPOINT ["/opt/netatmo-welcome-local/netatmo-local", "container"]
 CMD ["gui"]
 DOCKER
 docker build --platform linux/amd64 --tag "$image" "$ctx" >/dev/null
+# Without this FFmpeg cannot describe the H.264 it republishes, and iPhones cannot play it.
+docker run --rm --network none --entrypoint /usr/bin/ffmpeg "$image" -hide_banner -bsfs | grep -qx extract_extradata
 # Catch mismatched libc versions and missing encoder/plugin symbols offline.
 docker run --rm --network none --read-only --cap-drop ALL --security-opt=no-new-privileges \
   --entrypoint /usr/bin/ffmpeg "$image" -v error -f lavfi -i sine=d=1 \

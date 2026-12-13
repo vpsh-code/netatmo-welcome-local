@@ -5,7 +5,7 @@ on:
       version:
         description: Version label for the package
         required: true
-        default: "0.1.27-preview"
+        default: "0.1.28-preview"
       publish:
         description: Publish the package as a pre-release on this repository
         type: boolean
@@ -58,6 +58,8 @@ jobs:
         run: |
           mkdir -p plugin-out
           scripts/build-camnoise.sh "$PWD/plugin-out/libcamnoise.dylib"
+      - name: Check FFmpeg can describe the video it republishes
+        run: ffmpeg-out/ffmpeg -hide_banner -bsfs | grep -qx extract_extradata
       - name: Check the enhanced audio really runs
         run: |
           python3 - <<'PY'

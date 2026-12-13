@@ -18,6 +18,7 @@ cd ffmpeg-7.1.6
   --enable-demuxer='rtsp,rtp,sdp,wav,mov,h264' \
   --enable-muxer='rtsp,rtp,null,wav,mjpeg,mpegts' \
   --enable-parser='h264,opus' \
+  --enable-bsf='extract_extradata' \
   --enable-decoder='h264,opus,pcm_s16le' \
   --enable-encoder='libopus,mjpeg,pcm_s16le,wrapped_avframe' \
   --enable-filter='ladspa,aresample,aformat,anull,anullsrc,sine,volume,highpass,alimiter,acompressor,abuffer,abuffersink,buffer,buffersink,format,null,scale,fps'
