@@ -751,10 +751,7 @@ fn native_plugin_path(bin: &Path) -> Result<String> {
     Ok(path.to_owned())
 }
 fn native_enhanced(name: &str, bin: &Path) -> Result<String> {
-    Ok(enhanced(name).replace(
-        PLUGIN_PATH,
-        &native_plugin_path(bin)?,
-    ))
+    Ok(enhanced(name).replace(PLUGIN_PATH, &native_plugin_path(bin)?))
 }
 fn prepare_enhanced(path: &Path, name: &str) -> Result<()> {
     prepare_enhanced_recipe(path, name, enhanced(name))
@@ -1394,13 +1391,11 @@ fn check_updates() -> Result<()> {
         .build()
         .into();
     let mut failed = false;
-    for (name, endpoint, pinned) in [
-        (
-            "go2rtc",
-            "https://api.github.com/repos/AlexxIT/go2rtc/releases/latest",
-            "v1.10.0 + pinned audio patch",
-        ),
-    ] {
+    for (name, endpoint, pinned) in [(
+        "go2rtc",
+        "https://api.github.com/repos/AlexxIT/go2rtc/releases/latest",
+        "v1.10.0 + pinned audio patch",
+    )] {
         let result: Result<String> = (|| {
             let mut res = a
                 .get(endpoint)
@@ -1883,13 +1878,18 @@ mod tests {
         assert_eq!(upgrade_filter(&path, |_| true).unwrap(), 2);
         assert_eq!(upgrade_filter(&path, |_| true).unwrap(), 0);
         let (_, updated) = load(&path).unwrap();
+        // The new plugin keeps the old one's folder; its file name depends on the platform.
+        let migrated = |name: &str| {
+            let plugin = format!("/opt/netatmo-welcome-local/{PLUGIN_FILE}");
+            enhanced(name).replace(PLUGIN_PATH, &plugin)
+        };
         assert_eq!(
             updated["streams"]["room_enhanced"][0].as_str(),
-            Some(enhanced("room").as_str())
+            Some(migrated("room").as_str())
         );
         assert_eq!(
             updated["streams"]["hall_enhanced"].as_str(),
-            Some(enhanced("hall").as_str())
+            Some(migrated("hall").as_str())
         );
         assert_eq!(
             updated["streams"]["custom_enhanced"].as_str(),
