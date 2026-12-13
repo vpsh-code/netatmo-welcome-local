@@ -51,6 +51,22 @@ weights and no dependencies beyond the C library.
 - **Other sounds:** kept within 0.6 dB on average across recordings of crickets, birds, rain,
   alarms, sirens, glass, footsteps, knocks, a dog and a crying baby mixed with camera noise.
 
+## Stronger removal for your own camera
+
+If you still hear the noise (earphones show it best), the filter takes three settings in the
+enhanced stream's recipe, `controls=DEPTH|STRENGTH|MARGIN`:
+
+| Setting | Default | What it does |
+|---|---:|---|
+| Depth | 40 | how far noise is turned down, up to 80 dB |
+| Strength | 0 | how much above the fingerprint still counts as noise, in dB |
+| Margin | 0 | how much more the check in step 4 trusts the fingerprint, in dB (up to 24) |
+
+`controls=80|6|12` is what one pair of cameras runs after listening tests. It costs more on faint
+sounds: those no louder than the camera noise lose about 2.5 dB instead of 0.8 dB, and 13 dB instead
+of 4 dB in the worst tenth of clips. Clearly audible sounds lose about 0.7 dB. The default stays
+`40|0`. The third setting is in the source; released packages up to `0.1.26-preview` do not have it.
+
 ## Limits
 
 - DeepFilterNet was quieter in an empty room (near digital silence). This filter can leave a faint
