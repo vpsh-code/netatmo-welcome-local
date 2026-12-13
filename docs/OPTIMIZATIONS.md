@@ -246,8 +246,10 @@ The optimized Linux amd64 image is deployed on Frigate CT 117 for Welcome Local 
 | **Total installed files** | **34,599,352** | **100.0%** |
 
 Runtime libraries are glibc (1,995,216 bytes), libm (977,112), libopus
-(419,784), the dynamic loader (225,672) and libgcc (182,856). The 56-byte volume marker is counted in the installed file total. Docker
-image metadata rounds the reported size up by those 56 bytes.
+(419,784), the dynamic loader (225,672) and libgcc (182,856). The 56-byte
+volume marker is included once in the installed file total. Docker's layered
+image size counts the marker in both the application and volume layers, so its
+reported total is 56 bytes higher.
 
 The image combines three validated changes.
 

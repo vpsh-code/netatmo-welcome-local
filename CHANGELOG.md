@@ -5,7 +5,7 @@
 - Reduce installed image size and media processing resource use while preserving GUI and CLI workflows, Apple Home, enhanced audio and H.264. See the [0.1.24 preview release notes](docs/releases/0.1.24-preview.md) for measurements and scope.
 
 ## Unreleased
-- Linux amd64 media image `welcome-local:optimized-2026-12-13` installs to 34,599,408 bytes (34.599 MB). It includes a smaller FFmpeg build, less H.264 packet copying, and cleanup of the LADSPA descriptor. The image is running in production on CT 117. Controller and Go sources passed Linux and macOS CI. See [optimization measurements](docs/OPTIMIZATIONS.md) for what changed and what remains an experiment.
+- Linux amd64 media image `welcome-local:optimized-2026-12-13` contains 34,599,352 installed file bytes (34.599 MB). Docker image metadata reports 34,599,408 bytes. It includes a smaller FFmpeg build, less H.264 packet copying, and cleanup of the LADSPA descriptor. The image is running in production on CT 117. Controller and Go sources passed Linux and macOS CI. See [optimization measurements](docs/OPTIMIZATIONS.md) for what changed and what remains an experiment.
 - Research prototypes for native Opus, split video routing and faster inference are available under `research/`. Their CPU and memory results are measured on test workloads. The production media path continues to use FFmpeg and the validated filter.
 
 - Apple Home snapshots (the camera picture in the Home app) now work: the compact FFmpeg could not read the keyframe from stdin, had no raw H.264 reader and no JPEG encoder. Checked on a real camera frame; 0.1.24-preview fails the same test.
