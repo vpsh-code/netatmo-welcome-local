@@ -16,7 +16,7 @@ import wave
 def run(ffmpeg, plugin, directory):
     recipe = (Path(__file__).resolve().parents[1] / "src/main.rs").read_text()
     recipe = recipe.split('const FILTER: &str = "', 1)[1].split('"', 1)[0]
-    recipe = recipe.replace("/opt/netatmo-welcome-local/libdeep_filter_ladspa.so",
+    recipe = recipe.replace("/opt/netatmo-welcome-local/libcamnoise.so",
                             str(plugin.resolve()))
     output = directory / "out.wav"
     cmd = [ffmpeg, "-v", "error", "-y", "-i", directory / "in.wav",

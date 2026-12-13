@@ -20,7 +20,7 @@ for path in \
   lib64/ld-linux-x86-64.so.2 \
   opt/netatmo-welcome-local/netatmo-local \
   opt/netatmo-welcome-local/go2rtc \
-  opt/netatmo-welcome-local/libdeep_filter_ladspa.so \
+  opt/netatmo-welcome-local/libcamnoise.so \
   usr/bin/ffmpeg usr/bin/ffprobe; do
   [[ -f $runtime_dir/$path && ! -L $runtime_dir/$path ]] || fail "Required runtime file missing: $path"
 done

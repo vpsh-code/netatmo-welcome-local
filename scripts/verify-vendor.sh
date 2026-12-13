@@ -14,4 +14,3 @@ verify() {
 }
 
 verify go2rtc_sha256 .build/vendor/go2rtc
-verify deepfilternet_sha256 .build/vendor/libdeep_filter_ladspa.so
