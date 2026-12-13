@@ -4,7 +4,9 @@
 
 - Reduce installed image size and media processing resource use while preserving GUI and CLI workflows, Apple Home, enhanced audio and H.264. See the [0.1.24 preview release notes](docs/releases/0.1.24-preview.md) for measurements and scope.
 
-## Unreleased
+## 0.1.27-preview
+
+See the [release notes](docs/releases/0.1.27-preview.md).
 
 - The project is now Netatmo Welcome Local, at `github.com/vpsh-code/netatmo-welcome-local`. Old links redirect; the Docker image keeps its name.
 - Stronger camera-noise removal by default (`controls=80|6|12`), chosen by listening on the real cameras. Faint sounds are thinned more than before; see [settings](docs/CAMERA-NOISE-FILTER.md#settings). Saved recipes from 0.1.25 and 0.1.26 move over at startup; edited ones are left alone.
