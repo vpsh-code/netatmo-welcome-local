@@ -77,7 +77,7 @@ class CameraNoiseFilter(unittest.TestCase):
         d = self.descriptor.contents
         handle = d.instantiate(self.descriptor, RATE)
         source, target = (FLOAT * len(samples))(*samples), (FLOAT * len(samples))()
-        controls = (FLOAT(40), FLOAT(0))
+        controls = (FLOAT(40), FLOAT(0), FLOAT(0))
         for port, buffer in enumerate((source, target)):
             d.connect_port(handle, port, buffer)
         for port, value in enumerate(controls, 2):
