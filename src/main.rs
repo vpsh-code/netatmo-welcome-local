@@ -31,11 +31,14 @@ pub const PLUGIN_FILE: &str = if cfg!(target_os = "macos") {
 pub const PLUGIN_PATH: &str = "/opt/netatmo-welcome-local/libcamnoise.so";
 // The camera-noise filter works at 16 kHz on the untouched signal, before any gain: its noise
 // fingerprint is measured at the camera's own level. The camera sends nothing above 8 kHz.
-const FILTER: &str = "aformat=channel_layouts=mono,aresample=16000,ladspa=file=/opt/netatmo-welcome-local/libcamnoise.so:plugin=camnoise_mono:controls=80|6|12,aresample=48000,highpass=f=150,volume=20dB,alimiter=limit=0.9:level=0,acompressor=threshold=0.035:ratio=4:attack=5:release=200:makeup=2,alimiter=limit=0.9:level=0";
+const FILTER: &str = "aformat=channel_layouts=mono,aresample=16000,ladspa=file=/opt/netatmo-welcome-local/libcamnoise.so:plugin=camnoise_mono:controls=80|6|12,aresample=48000,highpass=f=150,volume=20dB,alimiter=limit=0.9:level=0,acompressor=threshold=0.035:ratio=4:attack=5:release=200:makeup=8,alimiter=limit=0.9:level=0";
 /// Depth, strength and check margin: chosen by listening on the real cameras.
 const CONTROLS: &str = "controls=80|6|12,";
 /// What 0.1.25 and 0.1.26 saved.
 const OLD_CONTROLS: &str = "controls=40|0,";
+/// Make-up gain after the compressor. Up to 0.1.28 it was too quiet for phone and tablet speakers.
+const GAIN: &str = "makeup=8,";
+const OLD_GAIN: &str = "makeup=2,";
 /// The DeepFilterNet chain used up to 0.1.24, split around its plugin path.
 const OLD_HEAD: &str = "aresample=48000,aformat=channel_layouts=mono,highpass=f=150,volume=20dB,alimiter=limit=0.9:level=0,ladspa=file=";
 const OLD_TAIL: &str = ":plugin=deep_filter_mono:controls=100|-10|30|20|0|0.02,acompressor=threshold=0.035:ratio=4:attack=5:release=200:makeup=2,alimiter=limit=0.9:level=0";
@@ -664,6 +667,52 @@ fn enhanced(name: &str) -> String {
         "ffmpeg:{name}_local#video=copy#audio=opus#raw=-af {FILTER} -ar 48000 -ac 2 -max_interleave_delta 100000 -flush_packets 1 -muxdelay 0"
     )
 }
+/// AAC beside the Opus track, encoded only while a player asks for it. iPhone and iPad live view in
+/// Frigate cannot use Opus; WebRTC and Apple Home need it.
+fn aac(name: &str) -> String {
+    format!("ffmpeg:{name}_enhanced#audio=aac")
+}
+/// What a plain RTSP address hands out: AAC first, then any other track (Opus).
+const RTSP_QUERY: &str = "video&audio=aac&audio";
+/// Give saved setups the AAC track. Only streams this app wrote are changed, and a saved
+/// `default_query` is left alone.
+fn upgrade_audio(path: &Path) -> Result<usize> {
+    let (old, mut cfg) = load(path)?;
+    let mut count = 0;
+    if let Some(rtsp) = cfg.get_mut("rtsp").and_then(Value::as_mapping_mut)
+        && !rtsp.contains_key(key("default_query"))
+    {
+        rtsp.insert(key("default_query"), key(RTSP_QUERY));
+        count += 1;
+    }
+    if let Some(streams) = cfg.get_mut("streams").and_then(Value::as_mapping_mut) {
+        for (k, v) in streams.iter_mut() {
+            let Some(name) = k.as_str().and_then(|s| s.strip_suffix("_enhanced")) else {
+                continue;
+            };
+            if !valid_name(name) {
+                continue;
+            }
+            let recipe = match &*v {
+                Value::Sequence(seq) if seq.len() == 1 => seq[0].as_str(),
+                other => other.as_str(),
+            };
+            let Some(recipe) = recipe.filter(|r| {
+                r.split_once("ladspa=file=")
+                    .and_then(|(_, rest)| rest.split_once(":plugin=camnoise_mono:"))
+                    .is_some_and(|(plugin, _)| *r == enhanced(name).replace(PLUGIN_PATH, plugin))
+            }) else {
+                continue;
+            };
+            *v = Value::Sequence(vec![key(recipe), key(&aac(name))]);
+            count += 1;
+        }
+    }
+    if count > 0 {
+        save(path, &old, &cfg)?;
+    }
+    Ok(count)
+}
 fn upgrade_buffering(path: &Path) -> Result<usize> {
     let (old, mut cfg) = load(path)?;
     let streams = get_map_mut(&mut cfg, "streams")?;
@@ -696,7 +745,7 @@ fn upgrade_buffering(path: &Path) -> Result<usize> {
     }
     Ok(count)
 }
-/// Move saved streams from the DeepFilterNet chain, or the earlier filter settings, to the current
+/// Move saved streams from the DeepFilterNet chain, or earlier filter settings, to the current
 /// recipe. Only a recipe this app wrote is replaced, and only when the plugin is in place.
 fn upgrade_filter(path: &Path, installed: impl Fn(&str) -> bool) -> Result<usize> {
     let (old, mut cfg) = load(path)?;
@@ -718,7 +767,8 @@ fn upgrade_filter(path: &Path, installed: impl Fn(&str) -> bool) -> Result<usize
                 .and_then(|(_, rest)| rest.split_once(":plugin=camnoise_mono:"))
             {
                 let current = enhanced(name).replace(PLUGIN_PATH, plugin);
-                let earlier = recipe == current.replace(CONTROLS, OLD_CONTROLS);
+                let quiet = current.replace(GAIN, OLD_GAIN);
+                let earlier = recipe == quiet || recipe == quiet.replace(CONTROLS, OLD_CONTROLS);
                 return (earlier && installed(plugin)).then_some(current);
             }
             let (plugin, suffix) = recipe.strip_prefix(&head)?.split_once(OLD_TAIL)?;
@@ -781,8 +831,10 @@ fn prepare_enhanced_recipe(path: &Path, name: &str, recipe: String) -> Result<()
             "Paired raw stream is missing; preserve pairing data and investigate",
         ));
     }
-    let value = Value::Sequence(vec![key(&recipe)]);
-    if let Some(existing) = m.get(key(&out)) {
+    let value = Value::Sequence(vec![key(&recipe), key(&aac(name))]);
+    if let Some(existing) = m.get(key(&out))
+        && existing != &Value::Sequence(vec![key(&recipe)])
+    {
         if existing == &value {
             return Ok(());
         }
@@ -1376,6 +1428,7 @@ fn initialise_with_output(dir: &Path, verbose: bool) -> Result<()> {
     if path.exists() {
         load(&path)?;
         upgrade_filter(&path, |plugin| Path::new(plugin).is_file())?;
+        upgrade_audio(&path)?;
         if verbose {
             println!("Existing configuration preserved.");
         }
@@ -1864,6 +1917,52 @@ mod tests {
         fs::remove_dir_all(dir).unwrap();
     }
     #[test]
+    fn aac_upgrade() {
+        let dir = std::env::temp_dir().join(format!(
+            "netatmo-aac-{}",
+            hex(&random_bytes::<8>().unwrap())
+        ));
+        initialise(&dir).unwrap();
+        let path = dir.join("go2rtc.yaml");
+        let (old, mut cfg) = load(&path).unwrap();
+        cfg["rtsp"]
+            .as_mapping_mut()
+            .unwrap()
+            .remove(key("default_query"));
+        let streams = get_map_mut(&mut cfg, "streams").unwrap();
+        streams.insert(key("room_local"), key("homekit://x"));
+        streams.insert(
+            key("room_enhanced"),
+            Value::Sequence(vec![key(&enhanced("room"))]),
+        );
+        streams.insert(key("hall_enhanced"), key(&enhanced("hall")));
+        streams.insert(key("custom_enhanced"), key("custom recipe"));
+        let tuned = enhanced("attic").replace(CONTROLS, "controls=60|3,");
+        streams.insert(key("attic_enhanced"), key(&tuned));
+        save(&path, &old, &cfg).unwrap();
+        assert_eq!(upgrade_audio(&path).unwrap(), 3);
+        assert_eq!(upgrade_audio(&path).unwrap(), 0);
+        let (_, new) = load(&path).unwrap();
+        assert_eq!(new["rtsp"]["default_query"].as_str(), Some(RTSP_QUERY));
+        for name in ["room", "hall"] {
+            let item = &new["streams"][format!("{name}_enhanced").as_str()];
+            assert_eq!(item[0].as_str(), Some(enhanced(name).as_str()));
+            assert_eq!(item[1].as_str(), Some(aac(name).as_str()));
+        }
+        assert_eq!(new["streams"]["room_local"].as_str(), Some("homekit://x"));
+        assert_eq!(
+            new["streams"]["custom_enhanced"].as_str(),
+            Some("custom recipe")
+        );
+        assert_eq!(
+            new["streams"]["attic_enhanced"].as_str(),
+            Some(tuned.as_str())
+        );
+        let fresh: Value = serde_yaml::from_str(INITIAL).unwrap();
+        assert_eq!(fresh["rtsp"]["default_query"].as_str(), Some(RTSP_QUERY));
+        fs::remove_dir_all(dir).unwrap();
+    }
+    #[test]
     fn filter_upgrade() {
         let dir = std::env::temp_dir().join(format!(
             "netatmo-filter-{}",
@@ -1887,13 +1986,19 @@ mod tests {
         streams.insert(key("custom_enhanced"), key("custom recipe"));
         streams.insert(
             key("den_enhanced"),
-            key(&enhanced("den").replace(CONTROLS, OLD_CONTROLS)),
+            key(&enhanced("den")
+                .replace(CONTROLS, OLD_CONTROLS)
+                .replace(GAIN, OLD_GAIN)),
+        );
+        streams.insert(
+            key("porch_enhanced"),
+            key(&enhanced("porch").replace(GAIN, OLD_GAIN)),
         );
         let tuned = enhanced("attic").replace(CONTROLS, "controls=60|3,");
         streams.insert(key("attic_enhanced"), key(&tuned));
         save(&path, &old, &cfg).unwrap();
         assert_eq!(upgrade_filter(&path, |_| false).unwrap(), 0);
-        assert_eq!(upgrade_filter(&path, |_| true).unwrap(), 3);
+        assert_eq!(upgrade_filter(&path, |_| true).unwrap(), 4);
         assert_eq!(upgrade_filter(&path, |_| true).unwrap(), 0);
         let (_, updated) = load(&path).unwrap();
         // The new plugin keeps the old one's folder; its file name depends on the platform.

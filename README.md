@@ -93,7 +93,7 @@ docker compose -f compose.yaml -f compose.frigate.yaml up -d
 ./pair.sh --name door                 # prints the Frigate lines
 ```
 
-Paste what it prints into Frigate's `config.yml` and restart Frigate. 🔒 A small forwarder listens **only** on the Docker bridge, so nothing is opened on your network. On a desktop, the page's **Frigate** panel shows the same lines with a Copy button. 🔁 Lost them? `./pair.sh --show`.
+Paste what it prints into Frigate's `config.yml` and restart Frigate. 🔊 The enhanced stream carries AAC and Opus, so sound works on iPhone, iPad, Android and desktop. 🔒 A small forwarder listens **only** on the Docker bridge, so nothing is opened on your network. On a desktop, the page's **Frigate** panel shows the same lines with a Copy button. 🔁 Lost them? `./pair.sh --show`.
 
 ⏳ Frigate on a *different* machine needs a login on the stream. Not built yet.
 

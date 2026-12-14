@@ -292,3 +292,9 @@ production limiter. Split feed startup varies and lip sync has yet to
 be measured. A sanitizer build reported a 152-byte descriptor allocation
 on unload with the existing LADSPA library. A separate candidate reclaims
 the descriptor. See research/inference-lab for the isolated build.
+
+## Original audio on iPhone and iPad
+
+Only the enhanced streams offer AAC. `_local` carries the camera's Opus, which the Frigate live view
+on iPhone and iPad cannot play. Use the enhanced stream there, or add an `#audio=aac` FFmpeg source
+in Frigate.

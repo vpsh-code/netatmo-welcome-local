@@ -47,7 +47,8 @@ weights and no dependencies beyond the C library.
 - **A camera without the noise:** faint sounds (-60 dBFS) lose 0.3 dB, and 0.6 dB in the worst
   tenth of clips. Without step 4 (release 0.1.25) they lost 6 dB, and 30 dB in the worst tenth.
 - **On the live feeds** after deployment, the quietest moment was about -50 dBFS from the camera and
-  -69 dBFS enhanced, even though the enhanced stream is also boosted by 20 dB.
+  -69 dBFS enhanced, even though the enhanced stream was also boosted by 20 dB. Since 0.1.29 the
+  enhanced stream is another 12 dB louder, so what noise is left is 12 dB louder too.
 - **Other sounds:** kept within 0.6 dB on average across recordings of crickets, birds, rain,
   alarms, sirens, glass, footsteps, knocks, a dog and a crying baby mixed with camera noise.
 

@@ -40,7 +40,7 @@ say() { printf '%s\n' "$*"; }
 # installs it in your home folder, adds an icon to Applications and starts it at login.
 # ---------------------------------------------------------------------------------------------
 macos_native() {
-  version=${WELCOME_VERSION:-0.1.28-preview}
+  version=${WELCOME_VERSION:-0.1.29-preview}
   case "$(uname -m)" in arm64) arch=arm64 ;; *) say "Welcome for Mac needs an Apple Silicon Mac (M1 or newer). This one is $(uname -m)."; exit 1 ;; esac
   base=${WELCOME_RELEASE_URL:-https://github.com/vpsh-code/netatmo-welcome-local/releases/download/v$version}
   pkg=welcome-local-$version-macos-$arch
