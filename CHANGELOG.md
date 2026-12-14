@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.29-preview
+
+See the [release notes](docs/releases/0.1.29-preview.md).
+
+- **Sound on iPhone and iPad in Frigate.** Enhanced streams offer AAC as well as Opus, and a plain RTSP address hands out both. Saved setups move over at startup.
+- **Enhanced audio is about 12 dB louder.** Noise removal is unchanged. Edited recipes are left alone.
+
 ## 0.1.24-preview
 
 - Reduce installed image size and media processing resource use while preserving GUI and CLI workflows, Apple Home, enhanced audio and H.264. See the [0.1.24 preview release notes](docs/releases/0.1.24-preview.md) for measurements and scope.

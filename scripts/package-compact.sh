@@ -49,6 +49,11 @@ DOCKER
 docker build --platform linux/amd64 --tag "$image" "$ctx" >/dev/null
 # Without this FFmpeg cannot describe the H.264 it republishes, and iPhones cannot play it.
 docker run --rm --network none --entrypoint /usr/bin/ffmpeg "$image" -hide_banner -bsfs | grep -qx extract_extradata
+# iPhone and iPad live view needs AAC, which go2rtc reads from FFmpeg as ADTS.
+docker run --rm --network none --read-only --cap-drop ALL --security-opt=no-new-privileges \
+  --entrypoint /usr/bin/ffmpeg "$image" -v error -f lavfi -i sine=d=1 -c:a aac -f adts - >/dev/null
+# Welcome's own camera check decodes the first audio track, which is AAC.
+docker run --rm --network none --entrypoint /usr/bin/ffmpeg "$image" -hide_banner -decoders | grep -qE '^ A[^ ]* aac '
 # Catch mismatched libc versions and missing encoder/plugin symbols offline.
 docker run --rm --network none --read-only --cap-drop ALL --security-opt=no-new-privileges \
   --entrypoint /usr/bin/ffmpeg "$image" -v error -f lavfi -i sine=d=1 \
