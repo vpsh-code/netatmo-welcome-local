@@ -18,6 +18,7 @@ support across every platform.
 | F011 | Corrected Opus timestamp pacing | Regression tests passed |
 | F012 | Low-latency media pipeline | Previously working; baseline needs measurement |
 | F013 | RTSP integration with Frigate | Previously working |
+| F040 | AAC and Opus on enhanced streams (sound in Frigate on iPhone and iPad) | Server-side codec probes and recordings on two cameras; playback on Apple devices pending |
 | F014 | Virtual Apple Home camera | Previously working |
 | F015 | Apple Home QR generation | `apple-home-qr` computes it offline from the saved setup. The page (Apple Home panel, Linux and Mac) and `./pair.sh --apple NAME` or `--apple all` (Docker) both prepare, start the service and show it. Verified end to end on Linux without an iPhone; physical iPhone and Mac checks pending |
 | F016 | Monitoring-light event diagnostics | Previously implemented |

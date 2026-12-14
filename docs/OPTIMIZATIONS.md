@@ -291,3 +291,16 @@ Method, noise and preservation measurements, and limits are in
 Frigate read both cameras at 5 fps. Apple Home was checked only as far as the service starting and
 listening, not from a phone. The DeepFilterNet build sources stay in the tree because the inference
 experiments under `research/` use them; the app no longer builds or ships them.
+
+## 2026-12-15: AAC beside Opus (0.1.29-preview)
+
+The cost of sound on iPhone and iPad, measured on the same two cameras with Frigate recording:
+
+| | 0.1.28 | 0.1.29 |
+|---|---:|---:|
+| Installed Linux image | 25.34 MB | 25.60 MB |
+| AAC encoder per camera, one core of an i5-6500T | none | 4.4 to 5.2% |
+| AAC process memory per camera (PSS) | none | 3.1 MB |
+
+The camera-noise filter process is unchanged at about 4.4%. AAC is encoded only while a player asks
+for it, so without a recorder it costs nothing when nobody is watching.
