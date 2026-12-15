@@ -2025,7 +2025,8 @@ mod tests {
         streams.insert(key("d_enhanced"), key(&cam("d", "40|0", 2)));
         streams.insert(key("e_enhanced"), key(&cam("e", "60|3", 2)));
         // Already current, and hand-written recipes, stay as they are.
-        streams.insert(key("f_enhanced"), key(&enhanced("f")));
+        let current = enhanced("f").replace(PLUGIN_PATH, &format!("{folder}/{PLUGIN_FILE}"));
+        streams.insert(key("f_enhanced"), key(&current));
         streams.insert(key("g_enhanced"), key("custom recipe"));
         let edited = enhanced("h").replace("makeup=8,", "makeup=3,");
         streams.insert(key("h_enhanced"), key(&edited));
@@ -2052,7 +2053,7 @@ mod tests {
         assert_eq!(streams["c_enhanced"][1].as_str(), Some(aac("c").as_str()));
         assert_eq!(streams["d_enhanced"].as_str(), Some(migrated("d").as_str()));
         assert_eq!(streams["e_enhanced"].as_str(), Some(migrated("e").as_str()));
-        assert_eq!(streams["f_enhanced"].as_str(), Some(enhanced("f").as_str()));
+        assert_eq!(streams["f_enhanced"].as_str(), Some(current.as_str()));
         assert_eq!(streams["g_enhanced"].as_str(), Some("custom recipe"));
         assert_eq!(streams["h_enhanced"].as_str(), Some(edited.as_str()));
         fs::remove_dir_all(dir).unwrap();
