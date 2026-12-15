@@ -1,4 +1,9 @@
-# The camera-noise filter
+# The camera-noise filter (not the default)
+
+> **Status.** Since 0.1.30 (not yet released) the default is DeepFilterNet again. This filter
+> let a whine at about 5.6 kHz through on one of two cameras, which, with all other noise cut, sounded
+> like a cricket, and it is no longer shipped. Its source (`audio/`, `scripts/build-camnoise.sh`) stays
+> for experiments. Releases 0.1.25 to 0.1.29 used it; saved settings move to DeepFilterNet at startup.
 
 The Netatmo Welcome adds its own hiss and hum to everything its microphone records. Welcome Local
 has a custom filter for exactly that: it **fingerprints the camera's own noise and cuts it**, and

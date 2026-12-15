@@ -41,15 +41,15 @@ locked_version=${BASH_REMATCH[1]}
 for path in \
   opt/netatmo-welcome-local/netatmo-local \
   opt/netatmo-welcome-local/go2rtc \
-  opt/netatmo-welcome-local/libcamnoise.so \
+  opt/netatmo-welcome-local/libdeep_filter_ladspa.so \
   usr/bin/ffmpeg usr/bin/ffprobe \
   lib/x86_64-linux-gnu/libc.so.6; do
   [[ -f "$rootfs/$path" ]] || fail "Required runtime file absent: $path"
 done
 rust_glibc=$(readelf --version-info "$rootfs/opt/netatmo-welcome-local/netatmo-local" | grep -oE 'GLIBC_[0-9.]+' | sort -Vu | tail -1 | cut -d_ -f2)
 ffmpeg_glibc=$(readelf --version-info "$rootfs/usr/bin/ffmpeg" | grep -oE 'GLIBC_[0-9.]+' | sort -Vu | tail -1 | cut -d_ -f2)
-plugin_glibc=$(readelf --version-info "$rootfs/opt/netatmo-welcome-local/libcamnoise.so" | grep -oE 'GLIBC_[0-9.]+' | sort -Vu | tail -1 | cut -d_ -f2)
-[[ $rust_glibc == 2.34 && $ffmpeg_glibc == 2.35 && $(printf '%s\n' "$plugin_glibc" 2.35 | sort -V | tail -1) == 2.35 ]] || fail "Unexpected ABI requirements: app=$rust_glibc ffmpeg=$ffmpeg_glibc plugin=$plugin_glibc"
+plugin_glibc=$(readelf --version-info "$rootfs/opt/netatmo-welcome-local/libdeep_filter_ladspa.so" | grep -oE 'GLIBC_[0-9.]+' | sort -Vu | tail -1 | cut -d_ -f2)
+[[ $rust_glibc == 2.34 && $ffmpeg_glibc == 2.35 && $plugin_glibc == 2.35 ]] || fail "Unexpected ABI requirements: app=$rust_glibc ffmpeg=$ffmpeg_glibc plugin=$plugin_glibc"
 app_version=$("$rootfs/lib64/ld-linux-x86-64.so.2" --library-path "$rootfs/lib/x86_64-linux-gnu" "$rootfs/opt/netatmo-welcome-local/netatmo-local" --version | awk '{print $NF}')
 [[ $app_version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || fail "Could not identify payload version: $app_version"
 version=$app_version
@@ -60,7 +60,7 @@ trap cleanup EXIT
 pkg="$work/deb"
 install -d "$pkg/DEBIAN" "$pkg/opt/netatmo-welcome-local" "$pkg/usr/lib/systemd/system" "$pkg/usr/local/bin" "$pkg/usr/share/doc/netatmo-welcome-local"
 install -m 0755 "$rootfs/opt/netatmo-welcome-local/netatmo-local" "$rootfs/opt/netatmo-welcome-local/go2rtc" "$rootfs/usr/bin/ffmpeg" "$rootfs/usr/bin/ffprobe" "$pkg/opt/netatmo-welcome-local/"
-install -m 0644 "$rootfs/opt/netatmo-welcome-local/libcamnoise.so" "$pkg/opt/netatmo-welcome-local/"
+install -m 0644 "$rootfs/opt/netatmo-welcome-local/libdeep_filter_ladspa.so" "$pkg/opt/netatmo-welcome-local/"
 install -m 0644 "$repo/config/netatmo-welcome-local.service" "$pkg/usr/lib/systemd/system/"
 install -m 0644 "$repo/config/netatmo-welcome-apple.service" "$pkg/usr/lib/systemd/system/"
 ln -s /opt/netatmo-welcome-local/netatmo-local "$pkg/usr/local/bin/netatmo-local"
@@ -169,7 +169,7 @@ if ! id netatmolocal >/dev/null 2>&1; then
 fi
 install -d -m 0755 "$base" "$base/runtime" "$data"
 cp -a "$here/rootfs/." "$base/runtime/"
-for name in go2rtc libcamnoise.so; do
+for name in go2rtc libdeep_filter_ladspa.so; do
   install -m 0644 "$here/rootfs/opt/netatmo-welcome-local/$name" "$base/$name"
 done
 install -m 0755 "$here/rootfs/opt/netatmo-welcome-local/go2rtc" "$base/go2rtc"

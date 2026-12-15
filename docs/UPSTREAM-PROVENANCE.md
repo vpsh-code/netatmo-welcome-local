@@ -1,6 +1,6 @@
 # Upstream Provenance
 
-The DeepFilterNet entries below are no longer part of the app; they are kept for the experiments under `research/`.
+The DeepFilterNet entries below are part of the app again (the enhanced-audio plugin) and are used by the experiments under `research/`.
 
 The exact upstream revisions are stored in:
 

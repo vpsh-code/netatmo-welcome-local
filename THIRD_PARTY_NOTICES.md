@@ -18,7 +18,7 @@ This project is unofficial. Netatmo and Welcome are trademarks of Netatmo; Apple
 
 ### What we changed
 
-- **Camera-noise filter** (`audio/`) is Welcome Local's own code, under the project licence. The 0.1.24-preview image instead contains DeepFilterNet 0.5.7-pre and tract (both MIT OR Apache-2.0); its `/licenses` folder carries their notices.
+- **DeepFilterNet** 0.5.7-pre and tract (both MIT OR Apache-2.0) are in the image as the enhanced-audio plugin; the model weights derive from DeepFilterNet3. Their notices are in `/licenses`. The experimental camera-noise filter (`audio/`) is Welcome Local's own code, under the project licence, and is not shipped.
 - **go2rtc** carries small patches: Opus sample-rate matching for browsers, a `camera-led` subcommand, and HomeKit session fixes. The patches and the exact upstream commit are recorded in the private development repository and are available on request. A related upstream audio patch is go2rtc pull request #2550.
 - **FFmpeg** is unmodified upstream source, built with the configure options below.
 

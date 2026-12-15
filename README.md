@@ -21,8 +21,8 @@ The camera already speaks a local protocol (HomeKit). Welcome Local uses it. **N
 ![A short path from camera to screen, and audio before and after noise removal](docs/images/benefits.svg)
 
 - ⚡ **Near real-time.** Video comes straight from the camera and is not re-encoded. A network cable works best; Wi-Fi can occasionally stutter. <sub>Judged by eye; delay is not yet measured.</sub>
-- 🔊 **Camera noise, removed.** A custom filter fingerprints the Netatmo Welcome's own hiss and hum and cuts just that, so crickets, alarms and breaking glass are still heard, and quiet sounds are boosted. It is 14 KB, and **Original** is one click away. [How it works](docs/CAMERA-NOISE-FILTER.md).
-- 🪶 **Light.** About 11 MB to download (Linux), 9 MB on a Mac. One 1080p camera used about 11% of one CPU core in a [synthetic test](docs/releases/0.1.24-preview.md).
+- 🔊 **Camera noise, removed.** [DeepFilterNet](https://github.com/Rikorose/DeepFilterNet), a neural noise remover, takes out the Netatmo Welcome's own hiss, hum and whine, whichever unit you have, and quiet sounds are boosted. It is made for voices, so other sounds such as a cricket or breaking glass are turned down too; **Original** is one click away. Sound works on iPhone, iPad, WebRTC and Apple Home. [Details](docs/CAMERA-NOISE-FILTER.md).
+- 🪶 **Light.** About 20 MB to download (Linux), 17 MB on a Mac. On a 2016 desktop CPU (i5-6500T) the noise removal used about 12% of one core per camera, and the AAC track for iPhone and iPad 2 to 3%.
 - 🔌 **Fits your setup.** Feeds [Frigate](#-use-it-with-frigate) and, experimentally, [Apple Home](#-add-a-camera-to-apple-home).
 
 ## 🚀 Start
@@ -212,7 +212,7 @@ Mac extras in `~/.welcome-local/`: an empty file `debug-bluetooth` gives a detai
 | 🖥 Page | The interface, on `127.0.0.1:1987` only | `ui/` |
 | 🧠 Controller (Rust) | Setup, pairing, release, recovery | `src/` |
 | 🎬 Media engine | [go2rtc](https://github.com/AlexxIT/go2rtc) with small patches | `patches/go2rtc/` |
-| 🔊 Enhanced audio | FFmpeg + [camera-noise filter](docs/CAMERA-NOISE-FILTER.md) | `build/ffmpeg/`, `audio/` |
+| 🔊 Enhanced audio | FFmpeg + [DeepFilterNet](docs/CAMERA-NOISE-FILTER.md) | `build/ffmpeg/`, `vendor-src/compact-audio/`, `patches/deepfilternet/` |
 | 📡 Bluetooth helper | Python (Linux), Swift (Mac) | `scripts/platform/`, `helper-macos/` |
 | 🗝 Data folder | Camera keys, owner-only, backed up before any removal | your home folder |
 
@@ -226,7 +226,7 @@ Everything to build it is here.
 cargo test --locked                      # controller tests
 (cd ui && npm ci && npm run build)       # the page
 scripts/build-go2rtc.sh linux amd64 out  # the engine, from the pinned commit + patches
-scripts/build-camnoise.sh out.so         # the camera-noise filter
+scripts/build-df-plugin.sh out.so         # the DeepFilterNet plugin (builds from the pinned commit)
 ```
 
 🍎 Mac builds run on GitHub's free runners: **Actions → "macOS native build" → Run workflow**. `docs/` has the feature list, known problems and an engineering history that records failed experiments, so nobody repeats them.
