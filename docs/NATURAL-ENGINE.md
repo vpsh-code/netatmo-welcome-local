@@ -1,0 +1,87 @@
+# Natural: continuous self-noise cancellation for each camera
+
+Natural removes the noise a camera makes itself (sensor and power electronics: a steady whine, a 24 Hz throb,
+broadband hiss) and keeps the sound of the room. It is not a speech enhancer: it has no voice detector and
+never mutes, gates or rides the gain. DeepFilterNet stays as "Voice Focus".
+
+Status: preview, off by default, added beside the existing streams. See [Known issues](KNOWN-ISSUES.md)
+and the [validation record](NATURAL-VALIDATION.md) for what it does not do.
+
+## What runs
+
+`audio/natural.c` is one LADSPA plugin, about 1,100 lines of C with no dependencies beyond libm and pthreads.
+`go2rtc` runs it inside the camera's `ffmpeg` process, so there is no extra process or socket and nothing
+waits on the live path.
+
+- **Live path** (16 kHz, 16 ms delay: 256-point square-root-Hann STFT, hop 64, overlap-add). A 2nd-order
+  high-pass at 12 Hz, up to six narrow cuts at tones the engine found (1 to 7.8 kHz, at most 12 dB, scaled by
+  confidence), and a per-bin Wiener gain from the learned noise spectrum with decision-directed a priori SNR.
+  The gain is raised to the power of the confidence, so an unproven fingerprint cuts little. The floor is 20 dB
+  of cut; gains are smoothed in time (attack 0.5, release 0.15) and across three bins to avoid musical noise.
+- **Learner** (separate thread, fed by a lock-free ring). It watches 10 s epochs and accepts only quiet,
+  steady ones: it rejects speech and transients (a moving quiet-floor tracker plus a hold), clipping, digital
+  silence and gaps. Per bin it uses a mean clamped to 8 times the median. It finds tones in a 1024-point
+  spectrum (line at least 6 dB above its neighbours, tracked as it drifts) and cyclic modulation by complex
+  demodulation of the 3 to 7.5 kHz envelope, and it only believes a candidate when the long-run profile agrees.
+- **Three timescales**: fast (tau 20 s), slow (12 h, with a shorter constant while the profile is young) and
+  historical (14 days), with `alpha = exp(-dt/tau)`. Epochs between 01:00 and 04:00 local time weigh 1.5 times
+  more when they are also acoustically quiet. A sound is not called camera noise just because it persists:
+  it must also match the tone and modulation evidence and the slow profile. An epoch off the slow profile in
+  at least two of eight bands by more than 4 dB is rejected, and a long run of rejections flags a change, which
+  is adopted only when the evidence supports it.
+- **Confidence** = `(1 - exp(-slow_seconds/300)) * (0.35 + 0.65 * evidence)`, at most 0.95.
+
+## What is stored
+
+One file per camera, `<data>/natural/<id>.prof`: 5,688 bytes, versioned, CRC-32, written to a temporary file,
+`fsync`ed and renamed. No audio is stored. `<id>` is the low 24 bits of the camera's HomeKit device id (its
+MAC address), so it does not change when the IP address does. A copy is kept at `.prev` and refreshed every
+6 hours. A damaged or incompatible file is renamed `.corrupt-<time>`, never deleted, and the previous copy is
+used, or a fresh start if that is unusable too. Only one process writes a camera's file (`flock`); the others
+follow it. `<id>.status.json` (every 5 s) is what the page shows. `<id>.cmd` takes `reset` or `restore`.
+
+## Footprint (measured)
+
+| | Target | Measured |
+|---|---|---|
+| Plugin binary | under 100 KB | 64,360 bytes, glibc 2.34 or newer symbols only |
+| Working memory per camera | under 250 KB | 88,744 bytes of engine state (ring buffer included) plus 5,688 bytes of profile |
+| CPU per camera | under 1% | 0.46% audio plus 0.17% learner on the Frigate host (engine's own timers); 0.35% offline benchmark including the learner |
+| Latency | 8 to 20 ms, never over 30 | 16 ms (256 samples at 16 kHz) |
+| Live path waiting | none | none: the learner runs on its own thread; the ring drops its oldest samples and resets the learner, never the audio |
+
+The controller binary is 3.09 MB. The preview image grew from 19.3 MB to 20.9 MB (plugin, controller changes
+and the new page).
+
+## Turning it on and off
+
+```
+netatmo-local natural-enable --tz "CET-1CEST,M3.5.0,M10.5.0/3"   # add *_natural and *_natural_removed
+netatmo-local natural-disable                                     # take them out again
+```
+
+`natural-enable` only adds streams (`<camera>_natural`, `<camera>_natural_removed`) and a `preload` so the
+camera learns without a viewer. The original, `_local` and `_enhanced` streams and every recording path are
+untouched. `--tz` is written to `natural/timezone` because the container runs in UTC.
+
+The page has an audio selector (Original, Natural, Voice Focus), an A/B toggle, a "Hear what is removed"
+option, and a learning panel with samples used, accepted and rejected epochs, confidence history, estimated
+cut by band (an estimate, not measured accuracy), tones, modulation, latency, CPU and overruns, with
+`Restore previous` and `Reset` (each asks twice).
+
+## Reproducing the numbers
+
+```
+python3 -I tests/test_natural.py                     # synthetic, stdlib only
+NATURAL_FIXTURES=/dir/with/<camera>-{0,1,2}.wav \
+  python3 -I research/natural/validate.py --speech clean.wav --dfn-image IMAGE
+```
+
+The recordings are private and stay outside Git and out of images. The harness builds the plugin with its
+test hooks (simulated clock, learner run in step) and prints tables only.
+
+## Monitoring
+
+`scripts/natural/welcome-natural-report` keeps aggregate statistics only (the engine's status values and
+level percentiles of the original and Natural audio). `snapshot` runs every 30 minutes, `morning` at 06:30 UTC
+compares with the baseline and writes `/var/lib/welcome-natural/latest.md`. Units are in `scripts/natural/`.

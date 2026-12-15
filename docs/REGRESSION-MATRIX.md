@@ -267,3 +267,19 @@ identity and packet timing, then WebRTC reception. Go race tests cover
 split relay delivery and cleanup. The synthetic speech comparison still
 shows different peaks. No production switch to native audio is approved
 by these tests.
+
+## Natural engine (2026-12-15)
+
+| Acceptance test | Linux OCI | Evidence |
+|---|---|---|
+| Bypass equals input delayed 256 samples | PASS | `tests/test_natural.py` |
+| Finds an unannounced tone and 24 Hz throb | PASS | `tests/test_natural.py`; real recordings find 6404 Hz and 24.0 Hz (entrance), 24.0 Hz (living room) |
+| Reduces the learned whine by 6 dB or more, keeps an unrelated 700 Hz tone within 1.5 dB | PASS | `tests/test_natural.py` |
+| Fingerprint survives a restart; file 0600 and under 30 KB | PASS | `tests/test_natural.py`, and on the live host across a container recreate |
+| Damaged file set aside, previous copy used, or fresh start | PASS | `tests/test_natural.py` |
+| Digital silence never learned | PASS | `tests/test_natural.py` |
+| Normal speech correlation of at least 0.999 | FAIL | 0.9977 and 0.9970 above 40 Hz at +20 dB; see `docs/NATURAL-VALIDATION.md` |
+| Environmental sounds within 0.5 dB | PART | cricket, alarm, whisper within 0.9 dB alone; rain 1.4 to 2 dB at 0 dB; footsteps 1 to 2 dB; a 50 Hz hum at 0 dB 9 dB |
+| Original, enhanced, RTSP, Frigate detect and record, A/V sync | PASS | live probes 2026-12-15: both cameras 5 fps in Frigate, h264 plus opus and aac present |
+| HomeKit and WebRTC after redeploy | TODO | the apple service was not restarted; not re-tested |
+| Overnight learning from 01:00 to 04:00 | TODO | running; compared by the 06:30 UTC report |

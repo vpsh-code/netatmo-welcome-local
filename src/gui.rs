@@ -416,7 +416,7 @@ impl Ports {
         for (i, p) in self.values().iter().copied().enumerate() {
             let pick=std::iter::once(p).chain(20000..30000)
                 .find(|candidate| !used.contains(candidate) &&
-                    (*candidate==p || !self.values().contains(candidate)) && port_free(*candidate))
+                    (*candidate==p || !self.values().contains(candidate)) && if i < 2 { port_free_loopback(*candidate) } else { port_free(*candidate) })
                 .ok_or_else(||error("No free connection ports found. Close an unused application and try again."))?;
             chosen[i] = pick;
             used.push(pick);
@@ -462,6 +462,85 @@ fn ipv6_probe<T>(result: io::Result<T>) -> bool {
             ) || e.raw_os_error() == Some(97)
         }
     }
+}
+/// (camera name, stable 24-bit id) for every camera that has a Natural stream.
+pub(crate) fn natural_cameras_in(cfg: &Value) -> Result<Vec<(String, u32)>> {
+    let m = get_map(cfg, "streams")?;
+    let mut out = Vec::new();
+    for (k, val) in m {
+        if let Some(n) = k.as_str().and_then(|s| s.strip_suffix("_local"))
+            && valid_name(n)
+            && m.contains_key(key(&format!("{n}_natural")))
+            && let Some(src) = match val {
+                serde_yaml::Value::Sequence(q) => q.first().and_then(serde_yaml::Value::as_str),
+                other => other.as_str(),
+            }
+        {
+            out.push((n.to_owned(), natural_camera_id(n, src)));
+        }
+    }
+    Ok(out)
+}
+/// Learning status written by each camera's engine, read as is. The page labels estimates as such:
+/// they are not measured ground-truth accuracy.
+pub(crate) fn natural_state_in(dir: &Path, cams: &[(String, u32)]) -> Json {
+    let dir = dir.join("natural");
+    let mut out = serde_json::Map::new();
+    for (name, id) in cams {
+        let file = dir.join(format!("{id:06x}.status.json"));
+        let age = fs::metadata(&file)
+            .and_then(|m| m.modified())
+            .ok()
+            .and_then(|t| t.elapsed().ok())
+            .map(|d| d.as_secs());
+        let status = fs::read_to_string(&file)
+            .ok()
+            .and_then(|t| serde_json::from_str::<Json>(&t).ok());
+        out.insert(
+            name.clone(),
+            match status {
+                Some(mut v) => {
+                    v["status_age_s"] = json!(age);
+                    v
+                }
+                None => json!({"engine":"natural","waiting":true}),
+            },
+        );
+    }
+    json!({"cameras":out})
+}
+/// Ask a camera's engine to start over or to bring back the previous fingerprint.
+pub(crate) fn natural_command_in(dir: &Path, cams: &[(String, u32)], body: &[u8]) -> Result<Json> {
+    #[derive(serde::Deserialize)]
+    struct Req {
+        name: String,
+        command: String,
+    }
+    let req: Req = serde_json::from_slice(body).map_err(|_| error("Invalid request"))?;
+    if !matches!(req.command.as_str(), "reset" | "restore") {
+        return Err(error("Unknown command"));
+    }
+    let Some((_, id)) = cams.iter().find(|(n, _)| *n == req.name) else {
+        return Err(error("This camera has no Natural stream"));
+    };
+    let dir = dir.join("natural");
+    fs::create_dir_all(&dir)?;
+    fs::write(dir.join(format!("{id:06x}.cmd")), &req.command)?;
+    Ok(json!({"ok":true,"command":req.command}))
+}
+/// A port the engine will bind on 127.0.0.1 only (its API and RTSP listeners) is free when nothing
+/// holds it on loopback. Another program bound to a different address of this machine (for example a
+/// published container port on the LAN address) does not stop that, and must not stop the engine.
+fn port_free_loopback(p: u16) -> bool {
+    if std::net::TcpStream::connect_timeout(
+        &std::net::SocketAddr::from(([127, 0, 0, 1], p)),
+        std::time::Duration::from_millis(200),
+    )
+    .is_ok()
+    {
+        return false;
+    }
+    TcpListener::bind(("127.0.0.1", p)).is_ok() && UdpSocket::bind(("127.0.0.1", p)).is_ok()
 }
 fn port_free(p: u16) -> bool {
     // BSD-derived systems (macOS) let a wildcard bind succeed beside a loopback listener, so
@@ -953,11 +1032,24 @@ impl Controller {
         for k in m.keys() {
             if let Some(n) = k.as_str().and_then(|s| s.strip_suffix("_local")) {
                 if valid_name(n) {
-                    list.push(json!({"name":n,"enhanced":m.contains_key(key(&format!("{n}_enhanced"))),"imported":m.get(key(&format!("{n}_local"))).and_then(Value::as_str).is_some_and(|s|s.starts_with("rtsp://"))}));
+                    list.push(json!({"name":n,"enhanced":m.contains_key(key(&format!("{n}_enhanced"))),"natural":m.contains_key(key(&format!("{n}_natural"))),"imported":m.get(key(&format!("{n}_local"))).and_then(Value::as_str).is_some_and(|s|s.starts_with("rtsp://"))}));
                 }
             }
         }
         Ok(json!(list))
+    }
+    fn natural_cameras(&self) -> Result<Vec<(String, u32)>> {
+        let path = self.dir.join("go2rtc.yaml");
+        if !path.exists() {
+            return Ok(Vec::new());
+        }
+        natural_cameras_in(&load(&path)?.1)
+    }
+    fn natural_state(&self) -> Result<Json> {
+        Ok(natural_state_in(&self.dir, &self.natural_cameras()?))
+    }
+    fn natural_command(&self, body: &[u8]) -> Result<Json> {
+        natural_command_in(&self.dir, &self.natural_cameras()?, body)
     }
     fn state(&self) -> Result<Json> {
         let docker = local_docker().is_ok();
@@ -1374,6 +1466,8 @@ impl Controller {
     fn dispatch(&self, route: &str, body: &[u8]) -> Result<Json> {
         match route {
             "/api/state" => self.state(),
+            "/api/natural" => self.natural_state(),
+            "/api/natural/command" => self.natural_command(body),
             "/api/light" => self.p010_light(body),
             "/api/diagnostics" => self.p010_diagnostics(),
             "/api/upgrade-buffering" => {
@@ -1535,7 +1629,7 @@ fn respond(r: Request, status: u16, kind: &str, body: String) {
         ("Cross-Origin-Resource-Policy", "same-origin"),
         (
             "Content-Security-Policy",
-            "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; frame-src http://127.0.0.1:*; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+            "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; frame-src http://127.0.0.1:*; media-src http://127.0.0.1:*; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
         ),
         ("X-Frame-Options", "DENY"),
     ] {
@@ -1758,6 +1852,8 @@ fn request(
                 | "/api/join/decide"
                 | "/api/host"
                 | "/api/upgrade-buffering"
+                | "/api/natural"
+                | "/api/natural/command"
         );
     if !get && !post {
         return api_response(r, 404, json!({"error":"Unknown endpoint"}));
@@ -2126,6 +2222,16 @@ mod token_tests {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn loopback_ports_ignore_a_listener_on_another_address() {
+        // A published container port on the LAN address must not block the loopback-only engine.
+        let held = TcpListener::bind(("127.0.0.2", 0)).unwrap();
+        let port = held.local_addr().unwrap().port();
+        assert!(!port_free(port), "the wildcard probe sees the other address");
+        assert!(port_free_loopback(port));
+        let on_loopback = TcpListener::bind(("127.0.0.1", 0)).unwrap();
+        assert!(!port_free_loopback(on_loopback.local_addr().unwrap().port()));
+    }
     #[test]
     fn p010_diagnostics_redacts_arbitrary_fields() {
         let data = json!({"room_local":{"producers":[{"url":"private source","protocol":"rtsp+tcp","bytes_recv":42,"medias":["private text"]}]}});

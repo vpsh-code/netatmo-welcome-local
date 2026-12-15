@@ -5,14 +5,28 @@
   import Light from './Light.svelte';
   import Frigate from './Frigate.svelte';
   import Apple from './Apple.svelte';
+  import Natural from './Natural.svelte';
+  import Compare from './Compare.svelte';
   import { onMount } from 'svelte';
 
   let { id } = $props();
   const cam = $derived(app.cameras.find((c) => c.name === id));
-  let mode = $state('enhanced');
-  const effective = $derived(mode === 'enhanced' && cam?.enhanced ? 'enhanced' : 'original');
+  // Natural is the one to evaluate when it exists; Voice Focus is the DeepFilterNet voice filter.
+  let mode = $state('');
+  let removed = $state(false);       // diagnostic: hear only what Natural takes out
+  let compare = $state(false);
+  const want = $derived(mode || (cam?.natural ? 'natural' : cam?.enhanced ? 'enhanced' : 'original'));
+  const effective = $derived(
+    want === 'natural' && cam?.natural ? (removed ? 'removed' : 'natural')
+    : want === 'enhanced' && cam?.enhanced ? 'enhanced' : 'original');
   let starting = $state(true);
-  const stream = $derived(id + (effective === 'enhanced' ? '_enhanced' : '_local'));
+  const SUFFIX = { natural: '_natural', removed: '_natural_removed', enhanced: '_enhanced', original: '_local' };
+  const stream = $derived(id + SUFFIX[effective]);
+  const sources = $derived([
+    { key: 'original', label: 'Original', stream: id + '_local' },
+    ...(cam?.natural ? [{ key: 'natural', label: 'Natural', stream: id + '_natural' }, { key: 'removed', label: 'Removed noise', stream: id + '_natural_removed' }] : []),
+    ...(cam?.enhanced ? [{ key: 'enhanced', label: 'Voice Focus', stream: id + '_enhanced' }] : []),
+  ]);
   const src = $derived(app.ports
     ? `http://127.0.0.1:${app.ports.api}/stream.html?src=${encodeURIComponent(stream)}&mode=webrtc,mse&media=video%2Baudio`
     : '');
@@ -88,6 +102,9 @@
       <div class="actions"><button class="primary" onclick={() => { check(); start(); }}>Check again</button></div>
     </section>
   {:else}
+  {#if compare && app.ports}
+    <Compare port={app.ports.api} {sources} />
+  {:else}
   <div class="player">
     {#key stream}
       {#if ready}<iframe title="Live view" {src} allow="autoplay; fullscreen" onload={() => setTimeout(() => (starting = false), 1500)}></iframe>{/if}
@@ -95,16 +112,29 @@
     {/key}
   </div>
   {/if}
+  {/if}
 
   <div class="bar">
     <div class="seg" role="group" aria-label="Audio">
-      {#if cam.enhanced}
-        <button class:on={effective === 'enhanced'} onclick={() => { starting = true; mode = 'enhanced'; }}>Enhanced</button>
+      <button class:on={!compare && want === 'original'} onclick={() => { starting = true; compare = false; mode = 'original'; }}>Original</button>
+      {#if cam.natural}
+        <button class:on={!compare && want === 'natural'} onclick={() => { starting = true; compare = false; mode = 'natural'; }}>Natural</button>
       {/if}
-      <button class:on={effective === 'original'} onclick={() => { starting = true; mode = 'original'; }}>Original</button>
+      {#if cam.enhanced}
+        <button class:on={!compare && want === 'enhanced'} onclick={() => { starting = true; compare = false; mode = 'enhanced'; }}>Voice Focus</button>
+      {/if}
     </div>
     <Light name={cam.name} />
   </div>
+  {#if cam.natural}
+    <div class="bar tools">
+      <button class="plain" class:on={compare} onclick={() => { compare = !compare; starting = true; }}>{compare ? 'Close A/B' : 'A/B compare'}</button>
+      <label class="check" title="Diagnostic: plays only the sound Natural takes out">
+        <input type="checkbox" bind:checked={removed} disabled={compare || want !== 'natural'} /> Hear what is removed
+      </label>
+    </div>
+    <Natural name={cam.name} />
+  {/if}
 
   <details>
     <summary>Frigate</summary>
@@ -139,6 +169,9 @@
   .primary { background: var(--accent); color: var(--accent-ink); border: 0; border-radius: 999px; padding: 12px 22px; font-weight: 600; }
   .plain { background: none; border: 0; color: var(--accent); padding: 8px; }
   .danger { color: var(--bad); }
+  .tools { margin: 0 0 4px; }
+  .check { color: var(--muted); font-size: .9rem; display: inline-flex; gap: 8px; align-items: center; }
+  .plain.on { font-weight: 600; }
   .small { font-size: .85rem; }
   .err { color: var(--bad); margin: 0; }
 </style>
