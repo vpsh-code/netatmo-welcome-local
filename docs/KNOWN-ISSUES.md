@@ -293,6 +293,12 @@ be measured. A sanitizer build reported a 152-byte descriptor allocation
 on unload with the existing LADSPA library. A separate candidate reclaims
 the descriptor. See research/inference-lab for the isolated build.
 
+## DeepFilterNet turns down non-voice sounds
+
+DeepFilterNet keeps voices and removes everything else, so a cricket, an alarm or breaking glass is
+quieter than in the original (measured 15 to 22 dB in a test mix). **Original** audio is one click away.
+The custom camera-noise filter in `audio/` kept those sounds but missed one camera's whine.
+
 ## Original audio on iPhone and iPad
 
 Only the enhanced streams offer AAC. `_local` carries the camera's Opus, which the Frigate live view

@@ -12,7 +12,7 @@ support across every platform.
 | F005 | Enhanced audio stream | Previously working; native playback blocked |
 | F006 | Monitoring-light On/Off | Previously working; native GUI regression |
 | F007 | H.264 video passthrough | Previously working |
-| F008 | Netatmo camera-noise filter (replaced DeepFilterNet) | Unit, recorded-audio and live-feed tests |
+| F008 | DeepFilterNet noise removal (the experimental camera-noise filter is in `audio/`) | Live-feed test on two cameras, 2026-12-15 |
 | F009 | Microphone volume enhancement | Previously working |
 | F010 | High-pass filter, limiter and compressor | Previously working |
 | F011 | Corrected Opus timestamp pacing | Regression tests passed |

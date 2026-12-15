@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased (0.1.30-preview)
+
+- **DeepFilterNet is the enhanced-audio filter again.** The custom camera-noise filter let one camera's whine at about 5.6 kHz through, which sounded like a cricket. DeepFilterNet removes it on every unit. Voices stay clear; other sounds such as a cricket or breaking glass are turned down too. Saved recipes from 0.1.25 to 0.1.29 move over at startup, including ones with changed settings. AAC for iPhone and iPad, the louder gain and the smaller FFmpeg stay. The Linux image is 34.9 MB installed (25.6 MB before).
+
 ## 0.1.29-preview
 
 See the [release notes](docs/releases/0.1.29-preview.md).

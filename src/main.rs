@@ -21,27 +21,17 @@ use std::{
 use url::Url;
 
 type Result<T> = std::result::Result<T, Box<dyn Error>>;
-/// File name of the camera-noise LADSPA plugin next to the executable.
+/// File name of the DeepFilterNet LADSPA plugin next to the executable.
 pub const PLUGIN_FILE: &str = if cfg!(target_os = "macos") {
-    "libcamnoise.dylib"
+    "libdeep_filter_ladspa.dylib"
 } else {
-    "libcamnoise.so"
+    "libdeep_filter_ladspa.so"
 };
 /// Where the container and Linux packages install it.
-pub const PLUGIN_PATH: &str = "/opt/netatmo-welcome-local/libcamnoise.so";
-// The camera-noise filter works at 16 kHz on the untouched signal, before any gain: its noise
-// fingerprint is measured at the camera's own level. The camera sends nothing above 8 kHz.
-const FILTER: &str = "aformat=channel_layouts=mono,aresample=16000,ladspa=file=/opt/netatmo-welcome-local/libcamnoise.so:plugin=camnoise_mono:controls=80|6|12,aresample=48000,highpass=f=150,volume=20dB,alimiter=limit=0.9:level=0,acompressor=threshold=0.035:ratio=4:attack=5:release=200:makeup=8,alimiter=limit=0.9:level=0";
-/// Depth, strength and check margin: chosen by listening on the real cameras.
-const CONTROLS: &str = "controls=80|6|12,";
-/// What 0.1.25 and 0.1.26 saved.
-const OLD_CONTROLS: &str = "controls=40|0,";
-/// Make-up gain after the compressor. Up to 0.1.28 it was too quiet for phone and tablet speakers.
-const GAIN: &str = "makeup=8,";
-const OLD_GAIN: &str = "makeup=2,";
-/// The DeepFilterNet chain used up to 0.1.24, split around its plugin path.
-const OLD_HEAD: &str = "aresample=48000,aformat=channel_layouts=mono,highpass=f=150,volume=20dB,alimiter=limit=0.9:level=0,ladspa=file=";
-const OLD_TAIL: &str = ":plugin=deep_filter_mono:controls=100|-10|30|20|0|0.02,acompressor=threshold=0.035:ratio=4:attack=5:release=200:makeup=2,alimiter=limit=0.9:level=0";
+pub const PLUGIN_PATH: &str = "/opt/netatmo-welcome-local/libdeep_filter_ladspa.so";
+// DeepFilterNet keeps voices and removes the camera's hiss and whine on every unit, without a
+// fingerprint of one camera. Make-up gain 8 (up from 2 before 0.1.29) suits phone speakers.
+const FILTER: &str = "aresample=48000,aformat=channel_layouts=mono,highpass=f=150,volume=20dB,alimiter=limit=0.9:level=0,ladspa=file=/opt/netatmo-welcome-local/libdeep_filter_ladspa.so:plugin=deep_filter_mono:controls=100|-10|30|20|0|0.02,acompressor=threshold=0.035:ratio=4:attack=5:release=200:makeup=8,alimiter=limit=0.9:level=0";
 const INITIAL: &str = include_str!("../config/initial.yaml");
 const LOCK: &str = include_str!("../versions.lock");
 
@@ -699,7 +689,7 @@ fn upgrade_audio(path: &Path) -> Result<usize> {
             };
             let Some(recipe) = recipe.filter(|r| {
                 r.split_once("ladspa=file=")
-                    .and_then(|(_, rest)| rest.split_once(":plugin=camnoise_mono:"))
+                    .and_then(|(_, rest)| rest.split_once(":plugin=deep_filter_mono:"))
                     .is_some_and(|(plugin, _)| *r == enhanced(name).replace(PLUGIN_PATH, plugin))
             }) else {
                 continue;
@@ -745,8 +735,36 @@ fn upgrade_buffering(path: &Path) -> Result<usize> {
     }
     Ok(count)
 }
-/// Move saved streams from the DeepFilterNet chain, or earlier filter settings, to the current
-/// recipe. Only a recipe this app wrote is replaced, and only when the plugin is in place.
+/// The plugin named by a recipe an earlier version of this app wrote, whatever its settings: the
+/// DeepFilterNet chain (0.1.24 to 0.1.29 gain) or the camera-noise chain of 0.1.25 to 0.1.29.
+fn earlier_plugin<'a>(recipe: &'a str, name: &str) -> Option<&'a str> {
+    let rest = recipe.strip_prefix(&format!(
+        "ffmpeg:{name}_local#video=copy#audio=opus#raw=-af "
+    ))?;
+    let buffered = " -max_interleave_delta 100000 -flush_packets 1 -muxdelay 0";
+    let compressor = ",acompressor=threshold=0.035:ratio=4:attack=5:release=200:makeup=";
+    let limiter = ",alimiter=limit=0.9:level=0";
+    let plain = |t: &str, extra: &str| {
+        !t.is_empty() && t.chars().all(|c| c.is_ascii_digit() || extra.contains(c))
+    };
+    let tail = |r: &str| {
+        let (gain, r) = r.strip_prefix(compressor)?.split_once(limiter)?;
+        (matches!(gain, "2" | "8") && r.strip_suffix(buffered).unwrap_or(r) == " -ar 48000 -ac 2")
+            .then_some(())
+    };
+    if let Some(r) = rest.strip_prefix("aformat=channel_layouts=mono,aresample=16000,ladspa=file=")
+    {
+        let (plugin, r) = r.split_once(":plugin=camnoise_mono:controls=")?;
+        let (controls, r) =
+            r.split_once(",aresample=48000,highpass=f=150,volume=20dB,alimiter=limit=0.9:level=0")?;
+        return (plain(controls, "|.-") && tail(r).is_some()).then_some(plugin);
+    }
+    let r = rest.strip_prefix("aresample=48000,aformat=channel_layouts=mono,highpass=f=150,volume=20dB,alimiter=limit=0.9:level=0,ladspa=file=")?;
+    let (plugin, r) = r.split_once(":plugin=deep_filter_mono:controls=100|-10|30|20|0|0.02")?;
+    tail(r).map(|_| plugin)
+}
+/// Move saved streams to the current recipe (DeepFilterNet, current gain). Only a recipe this app
+/// wrote is replaced, and only when the DeepFilterNet plugin is in place.
 fn upgrade_filter(path: &Path, installed: impl Fn(&str) -> bool) -> Result<usize> {
     let (old, mut cfg) = load(path)?;
     let Some(streams) = cfg.get_mut("streams").and_then(Value::as_mapping_mut) else {
@@ -760,25 +778,12 @@ fn upgrade_filter(path: &Path, installed: impl Fn(&str) -> bool) -> Result<usize
         if !valid_name(name) {
             continue;
         }
-        let head = format!("ffmpeg:{name}_local#video=copy#audio=opus#raw=-af {OLD_HEAD}");
         let replacement = |recipe: &str| {
-            if let Some((plugin, _)) = recipe
-                .split_once("ladspa=file=")
-                .and_then(|(_, rest)| rest.split_once(":plugin=camnoise_mono:"))
-            {
-                let current = enhanced(name).replace(PLUGIN_PATH, plugin);
-                let quiet = current.replace(GAIN, OLD_GAIN);
-                let earlier = recipe == quiet || recipe == quiet.replace(CONTROLS, OLD_CONTROLS);
-                return (earlier && installed(plugin)).then_some(current);
-            }
-            let (plugin, suffix) = recipe.strip_prefix(&head)?.split_once(OLD_TAIL)?;
-            let buffered = " -max_interleave_delta 100000 -flush_packets 1 -muxdelay 0";
-            if suffix.strip_suffix(buffered).unwrap_or(suffix) != " -ar 48000 -ac 2" {
-                return None;
-            }
+            let plugin = earlier_plugin(recipe, name)?;
             let plugin = Path::new(plugin).with_file_name(PLUGIN_FILE);
             let plugin = plugin.to_str()?;
-            installed(plugin).then(|| enhanced(name).replace(PLUGIN_PATH, plugin))
+            let new = enhanced(name).replace(PLUGIN_PATH, plugin);
+            (new != recipe && installed(plugin)).then_some(new)
         };
         let items = match v {
             Value::Sequence(seq) => seq.iter_mut().collect(),
@@ -1456,11 +1461,18 @@ fn check_updates() -> Result<()> {
         .build()
         .into();
     let mut failed = false;
-    for (name, endpoint, pinned) in [(
-        "go2rtc",
-        "https://api.github.com/repos/AlexxIT/go2rtc/releases/latest",
-        "v1.10.0 + pinned audio patch",
-    )] {
+    for (name, endpoint, pinned) in [
+        (
+            "go2rtc",
+            "https://api.github.com/repos/AlexxIT/go2rtc/releases/latest",
+            "v1.10.0 + pinned audio patch",
+        ),
+        (
+            "DeepFilterNet",
+            "https://api.github.com/repos/Rikorose/DeepFilterNet/releases/latest",
+            "0.5.6",
+        ),
+    ] {
         let result: Result<String> = (|| {
             let mut res = a
                 .get(endpoint)
@@ -1813,7 +1825,7 @@ mod tests {
     fn audio() {
         assert!(enhanced("entrance").contains("#video=copy#audio=opus#raw=-af"));
         assert!(FILTER.contains(PLUGIN_PATH));
-        assert!(FILTER.contains(&format!("plugin=camnoise_mono:{CONTROLS}")));
+        assert!(FILTER.contains("plugin=deep_filter_mono:controls=100|-10|30|20|0|0.02,"));
         assert!(
             enhanced("entrance")
                 .ends_with("-max_interleave_delta 100000 -flush_packets 1 -muxdelay 0")
@@ -1937,7 +1949,7 @@ mod tests {
         );
         streams.insert(key("hall_enhanced"), key(&enhanced("hall")));
         streams.insert(key("custom_enhanced"), key("custom recipe"));
-        let tuned = enhanced("attic").replace(CONTROLS, "controls=60|3,");
+        let tuned = enhanced("attic").replace("makeup=8,", "makeup=3,");
         streams.insert(key("attic_enhanced"), key(&tuned));
         save(&path, &old, &cfg).unwrap();
         assert_eq!(upgrade_audio(&path).unwrap(), 3);
@@ -1971,61 +1983,78 @@ mod tests {
         initialise(&dir).unwrap();
         let path = dir.join("go2rtc.yaml");
         let (old, mut cfg) = load(&path).unwrap();
-        let recipe = |name: &str, plugin: &str| {
+        let folder = "/opt/netatmo-welcome-local";
+        let wrap = |name: &str, chain: String, buffered: bool| {
+            let tail = if buffered {
+                " -max_interleave_delta 100000 -flush_packets 1 -muxdelay 0"
+            } else {
+                ""
+            };
             format!(
-                "ffmpeg:{name}_local#video=copy#audio=opus#raw=-af {OLD_HEAD}{plugin}{OLD_TAIL} -ar 48000 -ac 2"
+                "ffmpeg:{name}_local#video=copy#audio=opus#raw=-af {chain} -ar 48000 -ac 2{tail}"
             )
         };
-        let installed = "/opt/netatmo-welcome-local/libdeep_filter_ladspa.so";
+        let df = |name: &str, makeup: u32, buffered: bool| {
+            wrap(
+                name,
+                FILTER.replace("makeup=8,", &format!("makeup={makeup},")),
+                buffered,
+            )
+        };
+        let cam = |name: &str, controls: &str, makeup: u32| {
+            wrap(
+                name,
+                format!(
+                    "aformat=channel_layouts=mono,aresample=16000,ladspa=file={folder}/libcamnoise.so:plugin=camnoise_mono:controls={controls},aresample=48000,highpass=f=150,volume=20dB,alimiter=limit=0.9:level=0,acompressor=threshold=0.035:ratio=4:attack=5:release=200:makeup={makeup},alimiter=limit=0.9:level=0"
+                ),
+                true,
+            )
+        };
         let streams = get_map_mut(&mut cfg, "streams").unwrap();
+        // 0.1.24: DeepFilterNet, gain 2, without and with the buffering flags.
+        streams.insert(key("a_enhanced"), key(&df("a", 2, false)));
         streams.insert(
-            key("room_enhanced"),
-            Value::Sequence(vec![key(&recipe("room", installed))]),
+            key("b_enhanced"),
+            Value::Sequence(vec![key(&df("b", 2, true))]),
         );
-        streams.insert(key("hall_enhanced"), key(&recipe("hall", installed)));
-        streams.insert(key("custom_enhanced"), key("custom recipe"));
+        // 0.1.25 to 0.1.29: the camera-noise filter, any settings, with the AAC item beside it.
         streams.insert(
-            key("den_enhanced"),
-            key(&enhanced("den")
-                .replace(CONTROLS, OLD_CONTROLS)
-                .replace(GAIN, OLD_GAIN)),
+            key("c_enhanced"),
+            Value::Sequence(vec![key(&cam("c", "80|6|12", 8)), key(&aac("c"))]),
         );
-        streams.insert(
-            key("porch_enhanced"),
-            key(&enhanced("porch").replace(GAIN, OLD_GAIN)),
-        );
-        let tuned = enhanced("attic").replace(CONTROLS, "controls=60|3,");
-        streams.insert(key("attic_enhanced"), key(&tuned));
+        streams.insert(key("d_enhanced"), key(&cam("d", "40|0", 2)));
+        streams.insert(key("e_enhanced"), key(&cam("e", "60|3", 2)));
+        // Already current, and hand-written recipes, stay as they are.
+        streams.insert(key("f_enhanced"), key(&enhanced("f")));
+        streams.insert(key("g_enhanced"), key("custom recipe"));
+        let edited = enhanced("h").replace("makeup=8,", "makeup=3,");
+        streams.insert(key("h_enhanced"), key(&edited));
         save(&path, &old, &cfg).unwrap();
         assert_eq!(upgrade_filter(&path, |_| false).unwrap(), 0);
-        assert_eq!(upgrade_filter(&path, |_| true).unwrap(), 4);
+        assert_eq!(upgrade_filter(&path, |_| true).unwrap(), 5);
         assert_eq!(upgrade_filter(&path, |_| true).unwrap(), 0);
         let (_, updated) = load(&path).unwrap();
         // The new plugin keeps the old one's folder; its file name depends on the platform.
         let migrated = |name: &str| {
-            let plugin = format!("/opt/netatmo-welcome-local/{PLUGIN_FILE}");
+            let plugin = format!("{folder}/{PLUGIN_FILE}");
             enhanced(name).replace(PLUGIN_PATH, &plugin)
         };
+        let streams = &updated["streams"];
+        assert_eq!(streams["a_enhanced"].as_str(), Some(migrated("a").as_str()));
         assert_eq!(
-            updated["streams"]["room_enhanced"][0].as_str(),
-            Some(migrated("room").as_str())
+            streams["b_enhanced"][0].as_str(),
+            Some(migrated("b").as_str())
         );
         assert_eq!(
-            updated["streams"]["hall_enhanced"].as_str(),
-            Some(migrated("hall").as_str())
+            streams["c_enhanced"][0].as_str(),
+            Some(migrated("c").as_str())
         );
-        assert_eq!(
-            updated["streams"]["custom_enhanced"].as_str(),
-            Some("custom recipe")
-        );
-        assert_eq!(
-            updated["streams"]["den_enhanced"].as_str(),
-            Some(enhanced("den").as_str())
-        );
-        assert_eq!(
-            updated["streams"]["attic_enhanced"].as_str(),
-            Some(tuned.as_str())
-        );
+        assert_eq!(streams["c_enhanced"][1].as_str(), Some(aac("c").as_str()));
+        assert_eq!(streams["d_enhanced"].as_str(), Some(migrated("d").as_str()));
+        assert_eq!(streams["e_enhanced"].as_str(), Some(migrated("e").as_str()));
+        assert_eq!(streams["f_enhanced"].as_str(), Some(enhanced("f").as_str()));
+        assert_eq!(streams["g_enhanced"].as_str(), Some("custom recipe"));
+        assert_eq!(streams["h_enhanced"].as_str(), Some(edited.as_str()));
         fs::remove_dir_all(dir).unwrap();
     }
     #[test]

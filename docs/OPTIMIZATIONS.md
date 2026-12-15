@@ -304,3 +304,19 @@ The cost of sound on iPhone and iPad, measured on the same two cameras with Frig
 
 The camera-noise filter process is unchanged at about 4.4%. AAC is encoded only while a player asks
 for it, so without a recorder it costs nothing when nobody is watching.
+
+## 2026-12-15: DeepFilterNet returns (0.1.30-preview, unreleased)
+
+Measured on the same two cameras with Frigate recording; AAC and the gain change stay.
+
+| | camera-noise filter (0.1.29) | DeepFilterNet |
+|---|---:|---:|
+| Installed Linux image | 25.60 MB | 34.85 MB |
+| Filter process per camera, one core of an i5-6500T | 4.4% | 12 to 13% |
+| Filter process memory per camera (PSS) | 6.2 MB | 12 to 13 MB |
+
+The plugin is the one production ran until 2026-12-13 (9,269,456 bytes, SHA-256
+`178750d0969ad4c67ac833bd4711b67acc778811825aa4beff2d68183845e221`, built from `vendor-src/compact-audio`
+and `patches/deepfilternet`). On the live feed the living-room camera's 5.4 to 6.0 kHz band, which held a
+whine 60 to 90 dB above the rest with the camera-noise filter, is silent.
+

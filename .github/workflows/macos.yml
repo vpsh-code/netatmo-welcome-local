@@ -54,16 +54,23 @@ jobs:
         run: |
           brew install nasm >/dev/null 2>&1 || true
           build/ffmpeg/build-macos.sh "$PWD/ffmpeg-out"
-      - name: Build the camera-noise filter
-        run: |
-          mkdir -p plugin-out
-          scripts/build-camnoise.sh "$PWD/plugin-out/libcamnoise.dylib"
       - name: Check FFmpeg can describe the video it republishes
         run: ffmpeg-out/ffmpeg -hide_banner -bsfs | grep -qx extract_extradata
       - name: Check FFmpeg can make the AAC track
         run: |
           ffmpeg-out/ffmpeg -v error -f lavfi -i sine=d=1 -c:a aac -f adts - >/dev/null
           ffmpeg-out/ffmpeg -hide_banner -decoders | grep -qE '^ A[^ ]* aac '
+      - name: Cache the enhanced-audio plugin
+        id: plugincache
+        uses: actions/cache@v4
+        with:
+          path: plugin-out
+          key: plugin-${{ matrix.arch }}-${{ hashFiles('scripts/build-df-plugin.sh', 'patches/deepfilternet/**', 'vendor-src/compact-audio/**') }}
+      - name: Build the enhanced-audio plugin from source
+        if: steps.plugincache.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p plugin-out
+          scripts/build-df-plugin.sh "$PWD/plugin-out/libdeep_filter_ladspa.dylib"
       - name: Check the enhanced audio really runs
         run: |
           python3 - <<'PY'
@@ -73,7 +80,7 @@ jobs:
           w.writeframes(b"".join(struct.pack("<h", int(max(-1, min(1, (0.3*math.sin(2*math.pi*300*i/48000) if (i//16000)%2==0 else 0) + 0.1*r.gauss(0, 1))) * 30000)) for i in range(48000*4)))
           w.close()
           PY
-          ffmpeg-out/ffmpeg -v error -y -i t.wav -af "aresample=16000,ladspa=file=$PWD/plugin-out/libcamnoise.dylib:plugin=camnoise_mono:controls=80|6|12,aresample=48000" -c:a pcm_s16le out.wav
+          ffmpeg-out/ffmpeg -v error -y -i t.wav -af "ladspa=file=$PWD/plugin-out/libdeep_filter_ladspa.dylib:plugin=deep_filter_mono:controls=100|-10|30|20|0|0.02" -c:a pcm_s16le out.wav
           python3 - <<'PY'
           import wave, array
           def rms(f):
@@ -81,8 +88,18 @@ jobs:
               return (sum(x*x for x in a)/len(a))**.5
           i, o = rms("t.wav"), rms("out.wav")
           print("input rms", i, "enhanced rms", o)
-          assert i * 0.5 < o < i * 1.05, "the filter changed sound that is not camera noise"
+          assert 0 < o < i * 0.9, "the filter did not reduce the noise"
           PY
+      - name: Check synthetic audio against the reference build
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 2a5de2a07e6793c1fba8fc6895e381af39cc5d0f
+          path: reference
+          persist-credentials: false
+      - name: Compare CPU, peak RSS and decoded audio
+        run: |
+          reference/scripts/build-df-plugin.sh "$PWD/reference.dylib"
+          python3 tests/audio-parity.py ffmpeg-out/ffmpeg reference.dylib plugin-out/libdeep_filter_ladspa.dylib
       - name: Build the Bluetooth helper
         run: |
           mkdir -p btout
@@ -102,7 +119,7 @@ jobs:
           cp target/release/netatmo-local "$d/bin/"
           cp go2rtc "$d/bin/go2rtc"
           cp ffmpeg-out/ffmpeg "$d/bin/ffmpeg"
-          cp plugin-out/libcamnoise.dylib "$d/bin/"
+          cp plugin-out/libdeep_filter_ladspa.dylib "$d/bin/"
           cp btout/welcome-bluetooth "$d/bin/"
           cp LICENSE LICENSE-MIT LICENSE-APACHE THIRD_PARTY_NOTICES.md ffmpeg-out/COPYING.LGPLv2.1 "$d/licenses/"
           printf '%s\n' "$v" > "$d/VERSION"
