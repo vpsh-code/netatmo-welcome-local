@@ -1,0 +1,158 @@
+#!/usr/bin/env python3
+"""Aggregate-only monitoring for the Natural engine on a Docker host. Keeps no audio.
+
+  welcome-natural-report snapshot [--baseline]   append one aggregate record (and optionally save it as the baseline)
+  welcome-natural-report morning                 live level check, then write the comparison report
+
+Cameras are listed in /etc/welcome-natural.conf as lines "<camera-id-hex> <name>".
+Reads the engine's own status files from the data volume. The live check analyses each stream with
+ffmpeg inside the Frigate container and keeps only level percentiles."""
+import json, os, subprocess, sys, time, glob, datetime
+
+CONF = "/etc/welcome-natural.conf"
+VOLUME = os.environ.get("WELCOME_VOLUME", "/var/lib/docker/volumes/welcome-preview-data/_data")
+OUT = os.environ.get("WELCOME_NATURAL_OUT", "/var/lib/welcome-natural")
+FFMPEG = "/usr/lib/ffmpeg/8.0/bin/ffmpeg"
+FRIGATE = "frigate"
+BRIDGE = os.environ.get("WELCOME_BRIDGE", "172.18.0.1:18554")
+KEYS = ["maturity", "confidence", "evidence", "epochs_accepted", "epochs_rejected", "night_epochs_accepted",
+        "accepted_seconds", "samples_seen", "samples_used", "samples_rejected", "modulation_hz", "change_state",
+        "changes", "cpu_audio_pct", "cpu_learner_pct", "overruns", "dropped_samples", "resets", "restores",
+        "suppression_db_est", "applied_gain_db", "last_checkpoint", "created"]
+
+def cameras():
+    out = {}
+    for line in open(CONF):
+        parts = line.split()
+        if len(parts) == 2 and not line.startswith("#"):
+            out[parts[0]] = parts[1]
+    return out
+
+def snapshot():
+    rec = {"t": int(time.time()), "cameras": {}}
+    for cid, name in cameras().items():
+        try:
+            s = json.load(open(f"{VOLUME}/natural/{cid}.status.json"))
+        except Exception as e:
+            rec["cameras"][name] = {"error": str(e)}
+            continue
+        c = {k: s.get(k) for k in KEYS}
+        c["slow_level_db"] = s.get("layers", {}).get("slow_level_db")
+        c["tones"] = [(round(t["hz"], 1), round(t["excess_db"], 1)) for t in s.get("tones", []) if t.get("active")]
+        rec["cameras"][name] = c
+    return rec
+
+def level_check(seconds=30):
+    """Level percentiles (dBFS, 125 ms blocks) of the original and Natural audio, measured at the same time."""
+    procs = {}
+    for name in cameras().values():
+        for kind in ("local", "natural"):
+            cmd = ["docker", "exec", FRIGATE, FFMPEG, "-nostdin", "-hide_banner", "-v", "error", "-rtsp_flags", "prefer_tcp",
+                   "-i", f"rtsp://{BRIDGE}/{name}_{kind}?audio", "-t", str(seconds), "-vn", "-af",
+                   "aresample=16000,astats=metadata=1:reset=1:length=0.125,ametadata=mode=print:key=lavfi.astats.Overall.RMS_level:file=-",
+                   "-f", "null", "-"]
+            procs[(name, kind)] = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+    res = {}
+    for (name, kind), p in procs.items():
+        out, _ = p.communicate(timeout=seconds + 60)
+        v = []
+        for l in out.splitlines():
+            if "RMS_level=" in l:
+                x = l.split("RMS_level=")[1].strip()
+                try:
+                    v.append(-120.0 if x == "-inf" else float(x))
+                except ValueError:
+                    pass
+        v.sort()
+        if v:
+            res.setdefault(name, {})[kind] = {"blocks": len(v), "p10": v[len(v) // 10], "median": v[len(v) // 2], "p90": v[len(v) * 9 // 10]}
+    return res
+
+def load_lines(path):
+    try:
+        return [json.loads(l) for l in open(path) if l.strip()]
+    except FileNotFoundError:
+        return []
+
+def fmt_time(t):
+    return datetime.datetime.fromtimestamp(t, datetime.timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+
+def morning():
+    os.makedirs(OUT, mode=0o700, exist_ok=True)
+    snaps = load_lines(f"{OUT}/snapshots.jsonl")
+    try:
+        base = json.load(open(f"{OUT}/baseline.json"))
+    except Exception:
+        base = snaps[0] if snaps else None
+    now = snapshot()
+    live = level_check()
+    with open(f"{OUT}/snapshots.jsonl", "a") as f:
+        f.write(json.dumps(now) + "\n")
+    lines = [f"# Natural engine, morning comparison {fmt_time(now['t'])}", "",
+             f"Baseline: {fmt_time(base['t']) if base else 'none'}. Aggregates only; no audio is kept.",
+             "Suppression figures are estimates from the learned fingerprint, not measured accuracy.", ""]
+    # night window (local 01:00-04:00 = 00:00-03:00 UTC in winter): what the learner did overnight
+    night = [s for s in snaps if 0 <= datetime.datetime.fromtimestamp(s["t"], datetime.timezone.utc).hour < 3]
+    for name in cameras().values():
+        n = now["cameras"].get(name, {})
+        b = (base or {}).get("cameras", {}).get(name, {})
+        lines += [f"## {name}", ""]
+        if "error" in n:
+            lines += [f"No status: {n['error']}", ""]
+            continue
+        def row(label, key, fmt="{}"):
+            bv, nv = b.get(key), n.get(key)
+            d = ""
+            if isinstance(bv, (int, float)) and isinstance(nv, (int, float)):
+                d = f" ({nv - bv:+.3g})"
+            lines.append(f"- {label}: {fmt.format(bv) if bv is not None else 'n/a'} -> {fmt.format(nv) if nv is not None else 'n/a'}{d}")
+        row("maturity", "maturity")
+        row("fingerprint confidence", "confidence", "{:.3f}")
+        row("accepted observations (10 s each)", "epochs_accepted")
+        row("rejected observations", "epochs_rejected")
+        row("accepted at night (01:00-04:00 local)", "night_epochs_accepted")
+        row("samples used", "samples_used")
+        row("samples heard", "samples_seen")
+        row("slow noise level (dB)", "slow_level_db", "{:.2f}")
+        row("modulation (Hz)", "modulation_hz", "{:.2f}")
+        row("overruns", "overruns")
+        row("dropped learning samples", "dropped_samples")
+        row("changes noticed", "changes")
+        lines.append(f"- tones now: {n.get('tones')}  (baseline {b.get('tones')})")
+        lines.append(f"- estimated suppression by band (dB): {n.get('suppression_db_est')}  (baseline {b.get('suppression_db_est')})")
+        ns = [s["cameras"].get(name, {}) for s in night]
+        if ns:
+            first, last = ns[0], ns[-1]
+            lines.append(f"- overnight (00:00-03:00 UTC): confidence {first.get('confidence')} -> {last.get('confidence')}, "
+                         f"observations accepted {first.get('epochs_accepted')} -> {last.get('epochs_accepted')}")
+        lv = live.get(name, {})
+        if "local" in lv and "natural" in lv:
+            lo, na = lv["local"], lv["natural"]
+            lines.append(f"- live level, original -> Natural: median {lo['median']:.1f} -> {na['median']:.1f} dBFS "
+                         f"({na['median'] - lo['median']:+.1f} dB), quiet p10 {lo['p10']:.1f} -> {na['p10']:.1f} dBFS "
+                         f"({na['p10'] - lo['p10']:+.1f} dB). Level change of the same feed; it includes any room sound.")
+        lines.append("")
+    text = "\n".join(lines) + "\n"
+    day = datetime.datetime.fromtimestamp(now["t"], datetime.timezone.utc).strftime("%Y%m%d")
+    for p in (f"{OUT}/morning-{day}.md", f"{OUT}/latest.md"):
+        with open(p, "w") as f:
+            f.write(text)
+    print(text)
+
+def main():
+    os.makedirs(OUT, mode=0o700, exist_ok=True)
+    cmd = sys.argv[1] if len(sys.argv) > 1 else ""
+    if cmd == "snapshot":
+        rec = snapshot()
+        with open(f"{OUT}/snapshots.jsonl", "a") as f:
+            f.write(json.dumps(rec) + "\n")
+        if "--baseline" in sys.argv:
+            rec["live"] = level_check()
+            json.dump(rec, open(f"{OUT}/baseline.json", "w"), indent=1)
+            print(json.dumps(rec, indent=1))
+    elif cmd == "morning":
+        morning()
+    else:
+        sys.exit(__doc__)
+
+main()

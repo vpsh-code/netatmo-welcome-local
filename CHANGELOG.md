@@ -2,6 +2,9 @@
 
 ## Unreleased (0.1.30-preview)
 
+- **Natural, a self-learning camera-noise engine, added beside the existing audio (preview, off by default).** It learns each camera's own whine and throb from quiet moments, keeps a 5.7 KB fingerprint per camera across restarts, and leaves other sound alone. The page has an Original / Natural / Voice Focus selector, an A/B toggle, "Hear what is removed" and a panel showing what each camera has learned. Turn it on with `natural-enable`; `natural-disable` removes it. See [docs/NATURAL-ENGINE.md](docs/NATURAL-ENGINE.md).
+- **The engine now starts when another program holds the same port on the host's LAN address.** The controller used to refuse to start if any program held the API or RTSP port on any address, such as a container port published for Home Assistant, although the engine only uses loopback.
+
 - **DeepFilterNet is the enhanced-audio filter again.** The custom camera-noise filter let one camera's whine at about 5.6 kHz through, which sounded like a cricket. DeepFilterNet removes it on every unit. Voices stay clear; other sounds such as a cricket or breaking glass are turned down too. Saved recipes from 0.1.25 to 0.1.29 move over at startup, including ones with changed settings. AAC for iPhone and iPad, the louder gain and the smaller FFmpeg stay. The Linux image is 34.9 MB installed (25.6 MB before).
 
 ## 0.1.29-preview

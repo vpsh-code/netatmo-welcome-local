@@ -800,3 +800,27 @@ Reused the TLS digest library in a controller patch, evaluated a smaller
 single convolution kernel, and fixed descriptor cleanup in an experimental
 plugin build. The independent native packet processor and split video
 path remain prototypes. See OPTIMIZATIONS.md for measurements.
+
+## 2026-12-15 — Natural self-noise engine
+
+Reference archives (`netatmo-fourier`, `welcome-hybrid`, `welcome-ground-truth`, `netatmo-speech-results`,
+`welcome-pulse`) were extracted into a scratch directory outside Git and treated as research. The reference
+scorer was reproduced first (scores match `scores.csv` to 1e-12; Entrance quiet 0.934291, Living Room 0.823950).
+It counts the whole background, real room sounds included, as noise, and its 8 Hz bins are not available to a
+16 ms streaming engine, so Natural is not expected to reach those figures and does not.
+
+Built `audio/natural.c`, the page, the stream recipes and the monitoring units, then deployed to the two
+cameras on the Frigate host beside the existing streams. Defects found and fixed along the way:
+
+- The saved profile was never reloaded after a restart: its checksum covered the trailing struct padding.
+  It now covers `offsetof(Profile, crc)`. Earlier "restart" results had not used the saved profile and were rerun.
+- A higher high-pass cost waveform fidelity at +20 dB (12 Hz kept, higher values trade it for quiet-room gain).
+- The reference Wiener formula barely cut noise-only bins; the engine uses decision-directed a priori SNR.
+- A confidence mapping that scaled the gain linearly was too weak; the dB depth is scaled instead.
+- `log10f` linked against glibc 2.43 and would not start in the image (glibc 2.41); replaced by `logf`.
+- Ring overflow when ffmpeg ran faster than real time dropped 623,616 samples into the learner as one
+  stretch; a gap now resets the learner only.
+- Recreating the container left the engine unstarted: the controller's port check bound `0.0.0.0`, so a
+  container port published on the LAN address (Frigate's 8554 for Home Assistant) counted as "occupied".
+  Frigate recordings from the two cameras were down from about 21:08 until 21:12 UTC. The check is now
+  loopback-only for the API and RTSP ports. The 0.1.30 container had the same latent fault.

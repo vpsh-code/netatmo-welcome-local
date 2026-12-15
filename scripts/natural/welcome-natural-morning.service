@@ -1,0 +1,6 @@
+[Unit]
+Description=Natural engine morning comparison report
+After=docker.service
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/welcome-natural-report morning

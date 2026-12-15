@@ -1167,7 +1167,7 @@ impl NativeController {
         let cameras: Vec<Json> = m.keys().filter_map(|k| {
             let n = k.as_str()?.strip_suffix("_local")?;
             if !valid_name(n) { return None; }
-            Some(json!({"name":n,"enhanced":m.contains_key(key(&format!("{n}_enhanced"))),"imported":m.get(key(&format!("{n}_local"))).and_then(Value::as_str).is_some_and(|s|s.starts_with("rtsp://"))}))
+            Some(json!({"name":n,"enhanced":m.contains_key(key(&format!("{n}_enhanced"))),"natural":m.contains_key(key(&format!("{n}_natural"))),"imported":m.get(key(&format!("{n}_local"))).and_then(Value::as_str).is_some_and(|s|s.starts_with("rtsp://"))}))
         }).collect();
         Ok(json!(cameras))
     }
@@ -1461,6 +1461,14 @@ impl NativeController {
                     return Err(error(message));
                 }
                 Ok(result)
+            }
+            "/api/natural" => {
+                let cams = super::natural_cameras_in(&self.config()?.1)?;
+                Ok(super::natural_state_in(&self.dir, &cams))
+            }
+            "/api/natural/command" => {
+                let cams = super::natural_cameras_in(&self.config()?.1)?;
+                super::natural_command_in(&self.dir, &cams, body)
             }
             "/api/remove" => self.remove_camera(body),
             "/api/reach" => self.reach(body),

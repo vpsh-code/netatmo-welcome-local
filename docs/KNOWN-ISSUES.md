@@ -304,3 +304,24 @@ The custom camera-noise filter in `audio/` kept those sounds but missed one came
 Only the enhanced streams offer AAC. `_local` carries the camera's Opus, which the Frigate live view
 on iPhone and iPad cannot play. Use the enhanced stream there, or add an `#audio=aac` FFmpeg source
 in Frigate.
+
+## Natural engine limits (preview)
+
+- It removes stationary and slowly changing sound it has learned as the camera's. A stationary room sound
+  that sits at or below the camera's noise in the same bins is cut with it: a 50 Hz hum at the camera-noise
+  level lost about 9 dB, footsteps 1 to 2 dB (peaks 4.5 dB), and ventilation about 2.5 dB. At 10 dB above the
+  camera noise the losses are under 1.1 dB.
+- Speech at normal level does not reach a correlation of 0.999: 0.9977 and 0.9970 above 40 Hz at +20 dB, and
+  full band 0.9961. The 12 Hz high-pass shifts phase; higher cut-offs help quiet rooms and cost more here.
+- On the reference quiet mixtures (0 dB, full band) Natural reaches 0.8689 on Entrance against the offline
+  reference's 0.9348, and 0.9101 on Living Room against 0.8244. Above 40 Hz it is below the reference on both
+  (0.9565 and 0.9478 against 0.9761 and 0.9589). The reference uses 8 Hz bins and removes real room sounds as
+  noise; Natural has 62.5 Hz bins and keeps them.
+- Confidence takes hours to approach its limit of 0.95; early on it cuts little by design. The first
+  minutes after a reset sound like the original.
+- The A/B player in the page switches between two live streams: they are not sample-aligned (typically tens of
+  milliseconds apart). Volume is the same, but Voice Focus is louder than Natural by its own make-up gain.
+- `overruns` rose to 1 and 3 on the two cameras in the first 10 minutes on a busy host (load above 7).
+  Nothing was dropped from the audio; only the learner skipped a stretch.
+- The Forgejo copy of this repository is on a different history from the GitHub one used here; it has not
+  been merged, so Forgejo does not yet carry this work.
