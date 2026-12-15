@@ -29,7 +29,9 @@ waits on the live path.
   it must also match the tone and modulation evidence and the slow profile. An epoch off the slow profile in
   at least two of eight bands by more than 4 dB is rejected, and a long run of rejections flags a change, which
   is adopted only when the evidence supports it.
-- **Confidence** = `(1 - exp(-slow_seconds/300)) * (0.35 + 0.65 * evidence)`, at most 0.95.
+- **Confidence** = `(1 - exp(-slow_seconds/300)) * (0.35 + 0.65 * evidence)`, at most 0.95. It rises within
+  minutes. `maturity` is the slower label: starting, provisional (under 30 minutes of accepted sound), learning
+  (under 6 hours), established, mature (after 3 days of history).
 
 ## What is stored
 
@@ -39,6 +41,10 @@ MAC address), so it does not change when the IP address does. A copy is kept at 
 6 hours. A damaged or incompatible file is renamed `.corrupt-<time>`, never deleted, and the previous copy is
 used, or a fresh start if that is unusable too. Only one process writes a camera's file (`flock`); the others
 follow it. `<id>.status.json` (every 5 s) is what the page shows. `<id>.cmd` takes `reset` or `restore`.
+
+## Rolling back
+
+Keep the 0.1.31 image and take Natural out: restore the saved `go2rtc.yaml` (or run `natural-disable`), then recreate `local`. Do not go back to the 0.1.30 image on a host where another program publishes the engine's RTSP port on the LAN address: that image will not start its engine there.
 
 ## Footprint (measured)
 
@@ -60,7 +66,7 @@ netatmo-local natural-enable --tz "CET-1CEST,M3.5.0,M10.5.0/3"   # add *_natural
 netatmo-local natural-disable                                     # take them out again
 ```
 
-`natural-enable` only adds streams (`<camera>_natural`, `<camera>_natural_removed`) and a `preload` so the
+`natural-enable` only adds streams (`<camera>_natural`, `<camera>_natural_removed`, `<camera>_natural_original`) and a `preload` so the
 camera learns without a viewer. The original, `_local` and `_enhanced` streams and every recording path are
 untouched. `--tz` is written to `natural/timezone` because the container runs in UTC.
 

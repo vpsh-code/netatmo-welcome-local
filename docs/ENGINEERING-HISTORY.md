@@ -812,6 +812,9 @@ It counts the whole background, real room sounds included, as noise, and its 8 H
 Built `audio/natural.c`, the page, the stream recipes and the monitoring units, then deployed to the two
 cameras on the Frigate host beside the existing streams. Defects found and fixed along the way:
 
+- The page's A/B view and "hear what is removed" were silent: they play over MP4, which carries AAC, and the
+  camera's own Opus is not offered there. A/B Original is now `<camera>_natural_original`, the same path with the
+  filter bypassed (same delay, codec and gain), and `_natural_removed` also offers AAC.
 - The saved profile was never reloaded after a restart: its checksum covered the trailing struct padding.
   It now covers `offsetof(Profile, crc)`. Earlier "restart" results had not used the saved profile and were rerun.
 - A higher high-pass cost waveform fidelity at +20 dB (12 Hz kept, higher values trade it for quiet-room gain).
@@ -822,5 +825,6 @@ cameras on the Frigate host beside the existing streams. Defects found and fixed
   stretch; a gap now resets the learner only.
 - Recreating the container left the engine unstarted: the controller's port check bound `0.0.0.0`, so a
   container port published on the LAN address (Frigate's 8554 for Home Assistant) counted as "occupied".
-  Frigate recordings from the two cameras were down from about 21:08 until 21:12 UTC. The check is now
+  Frigate's watchdog logged both Netatmo cameras down from 21:09:17 to 21:11:16 UTC (about two minutes), and Frigate
+  recordings were interrupted for that time. Later redeploys restarted only `local`, about three seconds each. The check is now
   loopback-only for the API and RTSP ports. The 0.1.30 container had the same latent fault.

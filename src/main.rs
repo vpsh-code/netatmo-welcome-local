@@ -674,6 +674,8 @@ fn aac(name: &str) -> String {
 pub const NATURAL_PLUGIN_PATH: &str = "/opt/netatmo-welcome-local/libnatural.so";
 const NATURAL_SUFFIX: &str = "_natural";
 const NATURAL_REMOVED_SUFFIX: &str = "_natural_removed";
+/// The camera through the same path as Natural but unprocessed (same delay, codec and gain), for fair A/B.
+const NATURAL_ORIGINAL_SUFFIX: &str = "_natural_original";
 /// A stable 24-bit camera identity: the low three bytes of the HomeKit device id (a MAC address)
 /// when the source carries one, otherwise a hash of the stream name. Never an IP address.
 pub fn natural_camera_id(name: &str, source: &str) -> u32 {
@@ -711,8 +713,8 @@ fn local_source(v: &Value) -> Option<&str> {
         other => other.as_str(),
     }
 }
-/// Add the evaluation streams `<name>_natural` (with AAC beside Opus) and the diagnostic
-/// `<name>_natural_removed`, and keep each `_natural` stream connected so it learns without a
+/// Add the evaluation streams `<name>_natural` (with AAC beside Opus), the diagnostic
+/// `<name>_natural_removed` and the unprocessed `<name>_natural_original` (both with AAC, so a page can play them), and keep each `_natural` stream connected so it learns without a
 /// viewer. Existing streams are never touched. Restart the service to apply.
 pub fn natural_enable(path: &Path, tz: Option<&str>) -> Result<usize> {
     let (old, mut cfg) = load(path)?;
@@ -737,7 +739,17 @@ pub fn natural_enable(path: &Path, tz: Option<&str>) -> Result<usize> {
             );
             streams.insert(
                 key(&format!("{n}{NATURAL_REMOVED_SUFFIX}")),
-                Value::Sequence(vec![key(&natural_recipe(n, *id, 1))]),
+                Value::Sequence(vec![
+                    key(&natural_recipe(n, *id, 1)),
+                    key(&format!("ffmpeg:{n}{NATURAL_REMOVED_SUFFIX}#audio=aac")),
+                ]),
+            );
+            streams.insert(
+                key(&format!("{n}{NATURAL_ORIGINAL_SUFFIX}")),
+                Value::Sequence(vec![
+                    key(&natural_recipe(n, *id, 2)),
+                    key(&format!("ffmpeg:{n}{NATURAL_ORIGINAL_SUFFIX}#audio=aac")),
+                ]),
             );
         }
     }
@@ -771,7 +783,11 @@ pub fn natural_disable(path: &Path) -> Result<usize> {
                 .keys()
                 .filter(|k| {
                     k.as_str()
-                        .is_some_and(|s| s.ends_with(NATURAL_SUFFIX) || s.ends_with(NATURAL_REMOVED_SUFFIX))
+                        .is_some_and(|s| {
+                        s.ends_with(NATURAL_SUFFIX)
+                            || s.ends_with(NATURAL_REMOVED_SUFFIX)
+                            || s.ends_with(NATURAL_ORIGINAL_SUFFIX)
+                    })
                 })
                 .cloned()
                 .collect();
@@ -1932,9 +1948,15 @@ mod tests {
         assert!(rec.contains("plugin=natural_mono:controls=1193046|0|20|12"), "{rec}");
         assert!(!rec.contains("volume") && !rec.contains("highpass") && !rec.contains("acompressor"));
         assert!(streams.get(key("door_natural_removed")).unwrap()[0].as_str().unwrap().contains("|1|20|12"));
+        // The page plays these over MP4, which needs AAC; the original is the same path with the filter bypassed.
+        for suffix in ["natural", "natural_removed", "natural_original"] {
+            let entry = streams.get(key(&format!("door_{suffix}"))).unwrap();
+            assert!(entry.as_sequence().unwrap().iter().any(|e| e.as_str() == Some(&format!("ffmpeg:door_{suffix}#audio=aac"))));
+        }
+        assert!(streams.get(key("door_natural_original")).unwrap()[0].as_str().unwrap().contains("|2|20|12"));
         assert_eq!(v["preload"]["door_natural"].as_str(), Some("audio"));
         assert!(fs::read_to_string(dir.join("natural/timezone")).unwrap().starts_with("CET-1CEST"));
-        assert_eq!(natural_disable(&path).unwrap(), 6);
+        assert_eq!(natural_disable(&path).unwrap(), 8);
         let (_, v) = load(&path).unwrap();
         assert!(v.get("preload").is_none());
         let streams = get_map(&v, "streams").unwrap();

@@ -23,7 +23,9 @@
   const SUFFIX = { natural: '_natural', removed: '_natural_removed', enhanced: '_enhanced', original: '_local' };
   const stream = $derived(id + SUFFIX[effective]);
   const sources = $derived([
-    { key: 'original', label: 'Original', stream: id + '_local' },
+    // A/B plays over MP4, which carries AAC, not the camera's Opus. With Natural on, Original is the same path
+    // with the filter bypassed, so both have the same delay, codec and gain.
+    { key: 'original', label: 'Original', stream: id + (cam?.natural ? '_natural_original' : '_local') },
     ...(cam?.natural ? [{ key: 'natural', label: 'Natural', stream: id + '_natural' }, { key: 'removed', label: 'Removed noise', stream: id + '_natural_removed' }] : []),
     ...(cam?.enhanced ? [{ key: 'enhanced', label: 'Voice Focus', stream: id + '_enhanced' }] : []),
   ]);

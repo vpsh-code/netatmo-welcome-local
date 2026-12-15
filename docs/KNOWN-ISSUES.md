@@ -309,19 +309,35 @@ in Frigate.
 
 - It removes stationary and slowly changing sound it has learned as the camera's. A stationary room sound
   that sits at or below the camera's noise in the same bins is cut with it: a 50 Hz hum at the camera-noise
-  level lost about 9 dB, footsteps 1 to 2 dB (peaks 4.5 dB), and ventilation about 2.5 dB. At 10 dB above the
-  camera noise the losses are under 1.1 dB.
+  level lost about 9 dB (13 to 15 dB in its main band), footsteps 1 to 2 dB (peaks 4.5 dB, up to 8 dB in one band), and ventilation about 2.5 dB overall (up to 17 dB in one band at 0 dB; 5.9 dB at +10). At 10 dB above the
+  camera noise the overall losses are under 1.1 dB (single bands: ventilation 5.9 dB, footsteps 5 dB).
 - Speech at normal level does not reach a correlation of 0.999: 0.9977 and 0.9970 above 40 Hz at +20 dB, and
   full band 0.9961. The 12 Hz high-pass shifts phase; higher cut-offs help quiet rooms and cost more here.
 - On the reference quiet mixtures (0 dB, full band) Natural reaches 0.8689 on Entrance against the offline
   reference's 0.9348, and 0.9101 on Living Room against 0.8244. Above 40 Hz it is below the reference on both
   (0.9565 and 0.9478 against 0.9761 and 0.9589). The reference uses 8 Hz bins and removes real room sounds as
   noise; Natural has 62.5 Hz bins and keeps them.
-- Confidence takes hours to approach its limit of 0.95; early on it cuts little by design. The first
-  minutes after a reset sound like the original.
+- Confidence rises fast: Entrance went from 0.55 to 0.95 in 20 minutes of live learning. It measures how much
+  quiet sound has been accepted and how well the tone and modulation evidence agrees, not how long the profile
+  has held. It does not prove the fingerprint holds only camera noise: a steady hum or fan in the room is
+  learned with it, and by then every band is at its 20 dB cut limit. On the live feed the level of the whole
+  quiet floor fell 10 to 19 dB (median, 30 s) and 16 to 21 dB at its quietest moments. `maturity` is the slow
+  measure (starting, provisional under 30 minutes of accepted sound, learning under 6 hours, established, then
+  mature after 3 days). To cut less, lower the third control in the stream's `controls=` (20 dB); the limit is
+  applied per band.
 - The A/B player in the page switches between two live streams: they are not sample-aligned (typically tens of
   milliseconds apart). Volume is the same, but Voice Focus is louder than Natural by its own make-up gain.
-- `overruns` rose to 1 and 3 on the two cameras in the first 10 minutes on a busy host (load above 7).
-  Nothing was dropped from the audio; only the learner skipped a stretch.
+- `overruns` counts audio blocks whose processing took more than half their real-time length. It was 1 to 3
+  per camera in the first 30 minutes on a busy host (load average above 7 on 4 CPUs). The ring never
+  overflowed (`dropped_samples` stayed 0), but the effect of a slow block on the live stream's timing was not
+  measured.
 - The Forgejo copy of this repository is on a different history from the GitHub one used here; it has not
   been merged, so Forgejo does not yet carry this work.
+
+## The 0.1.30 image cannot start its engine while another program publishes port 8554
+
+Where a container publishes the engine's RTSP port on the host's LAN address (Frigate does, for Home Assistant),
+0.1.30 refuses to start (`A saved connection port is occupied`). 0.1.31 probes only loopback for the two
+loopback-only listeners. Roll Natural back by keeping 0.1.31, never by returning to 0.1.30 on such a host.
+HomeKit and WebRTC were not re-tested after the redeploy: ports 20001/udp, 20002 and 1986 are listening and the
+Apple Home container was not restarted, but no iPhone stream was opened.
