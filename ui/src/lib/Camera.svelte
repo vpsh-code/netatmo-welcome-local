@@ -13,14 +13,14 @@
   const cam = $derived(app.cameras.find((c) => c.name === id));
   // Natural is the one to evaluate when it exists; Voice Focus is the DeepFilterNet voice filter.
   let mode = $state('');
-  let removed = $state(false);       // diagnostic: hear only what Natural takes out
+  let removed = $state(false);       // diagnostic: hear only what the chosen filter takes out
   let compare = $state(false);
   const want = $derived(mode || (cam?.natural ? 'natural' : cam?.enhanced ? 'enhanced' : 'original'));
   const effective = $derived(
     want === 'natural' && cam?.natural ? (removed ? 'removed' : 'natural')
-    : want === 'enhanced' && cam?.enhanced ? 'enhanced' : 'original');
+    : want === 'enhanced' && cam?.enhanced ? (removed && cam?.enhanced_removed ? 'enhanced_removed' : 'enhanced') : 'original');
   let starting = $state(true);
-  const SUFFIX = { natural: '_natural', removed: '_natural_removed', enhanced: '_enhanced', original: '_local' };
+  const SUFFIX = { natural: '_natural', removed: '_natural_removed', enhanced: '_enhanced', enhanced_removed: '_enhanced_removed', original: '_local' };
   const stream = $derived(id + SUFFIX[effective]);
   const sources = $derived([
     // A/B plays over MP4, which carries AAC, not the camera's Opus. With Natural on, Original is the same path
@@ -28,6 +28,7 @@
     { key: 'original', label: 'Original', stream: id + (cam?.natural ? '_natural_original' : '_local') },
     ...(cam?.natural ? [{ key: 'natural', label: 'Natural', stream: id + '_natural' }, { key: 'removed', label: 'Removed noise', stream: id + '_natural_removed' }] : []),
     ...(cam?.enhanced ? [{ key: 'enhanced', label: 'Voice Focus', stream: id + '_enhanced' }] : []),
+    ...(cam?.enhanced_removed ? [{ key: 'enhanced_removed', label: 'Voice Focus removed', stream: id + '_enhanced_removed' }] : []),
   ]);
   const src = $derived(app.ports
     ? `http://127.0.0.1:${app.ports.api}/stream.html?src=${encodeURIComponent(stream)}&mode=webrtc,mse&media=video%2Baudio`
@@ -131,9 +132,11 @@
   {#if cam.natural}
     <div class="bar tools">
       <button class="plain" class:on={compare} onclick={() => { compare = !compare; starting = true; }}>{compare ? 'Close A/B' : 'A/B compare'}</button>
-      <label class="check" title="Diagnostic: plays only the sound Natural takes out">
-        <input type="checkbox" bind:checked={removed} disabled={compare || want !== 'natural'} /> Hear what is removed
-      </label>
+      {#if want !== 'original'}
+        <label class="check" title="Diagnostic: plays only the sound the chosen filter takes out">
+          <input type="checkbox" bind:checked={removed} disabled={compare || (want === 'enhanced' && !cam.enhanced_removed)} /> Hear what is removed
+        </label>
+      {/if}
     </div>
     <Natural name={cam.name} />
   {/if}

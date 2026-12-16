@@ -818,6 +818,11 @@ cameras on the Frigate host beside the existing streams. Defects found and fixed
 - 2026-12-16: after listening, the defaults were changed to a 30 dB cut limit, a 1.5 times noise over-estimate and
   a deeper, wider tone cut (see `NATURAL-VALIDATION.md`). Both fingerprints reloaded unchanged; the engine
   restarted in about two seconds.
+- 2026-12-16: "Hear what is removed" is offered for Voice Focus as well as Natural and hidden on Original. The
+  FFmpeg in the image cannot subtract one signal from another, so a second descriptor in the Natural library does it
+  (see `NATURAL-VALIDATION.md`). Headphone listening showed the 24 Hz throb and the hiss still audible, so the
+  noise over-estimate went to 2.0; the Living Room then lost loud-speech quality to the deeper tone cut at 1.7 kHz,
+  so tone cuts below 3.5 kHz keep the gentle shape.
 - 2026-12-16: the Living Room's learning panel showed no statistics. The plugin reads its camera id with `+ 0.5`,
   which a 32-bit float cannot hold from 2^23 up, so an odd id (Living Room's) was rounded up and the engine wrote
   its files under another name than the page read. Ids are now made even above 2^23 before they enter the recipe;

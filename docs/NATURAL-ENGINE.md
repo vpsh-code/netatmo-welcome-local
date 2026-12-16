@@ -7,6 +7,31 @@ never mutes, gates or rides the gain. DeepFilterNet stays as "Voice Focus".
 Status: preview, off by default, added beside the existing streams. See [Known issues](KNOWN-ISSUES.md)
 and the [validation record](NATURAL-VALIDATION.md) for what it does not do.
 
+## Three ways to listen
+
+| | Original | Voice Focus | Natural (preview) |
+|---|---|---|---|
+| What it is | The camera's own sound | [DeepFilterNet](https://github.com/Rikorose/DeepFilterNet), a neural network by Rikorose and others, plus a make-up gain and a compressor | This project's own algorithm, `audio/natural.c`: a statistical noise profile per camera, no neural network |
+| What it keeps | Everything, including the camera's hiss | Voices. Everything else is turned down, steady noise to near silence | Everything except the sound it learned to be the camera's own |
+| What it needs to know | nothing | nothing about your camera: it recognises voice | Your camera: it learns it from quiet moments, continuously |
+| Sounds like | Hiss and a throb behind everything | Strong, bursty voice; silent between words | Natural room, with the hiss much lower |
+| Hear what is removed | not offered | what Voice Focus takes out | what Natural takes out |
+
+```mermaid
+flowchart LR
+    CAM["Camera audio<br/>(Opus, 16 kHz)"] --> ORIG["Original<br/>unchanged"]
+    CAM --> VF["Voice Focus<br/>150 Hz high-pass, +20 dB,<br/>DeepFilterNet, compressor"]
+    CAM --> NAT["Natural<br/>noise profile + gentle Wiener gain<br/>+ cuts at the camera's own tones"]
+    CAM -. "copy of the audio" .-> LRN["Learner (separate thread)<br/>keeps only quiet, steady 10 s stretches<br/>fast / slow / historical averages"]
+    LRN <--> PROF[("Fingerprint<br/>5.7 KB per camera<br/>saved atomically")]
+    PROF -- "what to cut" --> NAT
+    ORIG --> OUT["Browser, Frigate, Apple Home"]
+    VF --> OUT
+    NAT --> OUT
+    NAT -- "original minus Natural" --> RN["Hear what is removed:<br/>only the camera's noise"]
+    VF -- "original minus Voice Focus" --> RV["Hear what is removed:<br/>everything but voice"]
+```
+
 ## What runs
 
 `audio/natural.c` is one LADSPA plugin, about 1,100 lines of C with no dependencies beyond libm and pthreads.
@@ -14,9 +39,8 @@ and the [validation record](NATURAL-VALIDATION.md) for what it does not do.
 waits on the live path.
 
 - **Live path** (16 kHz, 16 ms delay: 256-point square-root-Hann STFT, hop 64, overlap-add). A 2nd-order
-  high-pass at 12 Hz, up to six cuts at tones the engine found (1 to 7.8 kHz, Q 25 so a drifting whine stays inside, 1.5 dB per
-  dB of measured line excess, at most 24 dB, scaled by confidence), and a per-bin Wiener gain from the learned noise spectrum with decision-directed a priori SNR.
-  The gain is raised to the power of the confidence, so an unproven fingerprint cuts little. The noise estimate is over-subtracted by 1.5 times. The floor is 30 dB
+  high-pass at 12 Hz, up to six cuts at tones the engine found (1 to 7.8 kHz, scaled by confidence; see below for depth and width), and a per-bin Wiener gain from the learned noise spectrum with decision-directed a priori SNR.
+  The gain is raised to the power of the confidence, so an unproven fingerprint cuts little. The noise estimate is over-subtracted by 2 times. Tone cuts above 3.5 kHz are deep (up to 24 dB) and wide (Q 25); below it, where speech lives, they stay gentle (up to 12 dB, Q 60). The floor is 30 dB
   of cut (the third control); gains are smoothed in time (attack 0.5, release 0.15) and across three bins to avoid musical noise.
 - **Learner** (separate thread, fed by a lock-free ring). It watches 10 s epochs and accepts only quiet,
   steady ones: it rejects speech and transients (a moving quiet-floor tracker plus a hold), clipping, digital
