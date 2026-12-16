@@ -305,7 +305,7 @@ Only the enhanced streams offer AAC. `_local` carries the camera's Opus, which t
 on iPhone and iPad cannot play. Use the enhanced stream there, or add an `#audio=aac` FFmpeg source
 in Frigate.
 
-## Natural engine limits (preview)
+## Ambient engine limits (preview)
 
 - It removes stationary and slowly changing sound it has learned as the camera's. A stationary room sound
   that sits at or below the camera's noise in the same bins is cut with it: a 50 Hz hum at the camera-noise
@@ -313,10 +313,10 @@ in Frigate.
   camera noise the overall losses are under 1.1 dB (single bands: ventilation 5.9 dB, footsteps 5 dB).
 - Speech at normal level does not reach a correlation of 0.999: 0.9977 and 0.9970 above 40 Hz at +20 dB, and
   full band 0.9961. The 12 Hz high-pass shifts phase; higher cut-offs help quiet rooms and cost more here.
-- On the reference quiet mixtures (0 dB, full band) Natural reaches 0.8689 on Entrance against the offline
+- On the reference quiet mixtures (0 dB, full band) Ambient reaches 0.8689 on Entrance against the offline
   reference's 0.9348, and 0.9101 on Living Room against 0.8244. Above 40 Hz it is below the reference on both
   (0.9565 and 0.9478 against 0.9761 and 0.9589). The reference uses 8 Hz bins and removes real room sounds as
-  noise; Natural has 62.5 Hz bins and keeps them.
+  noise; Ambient has 62.5 Hz bins and keeps them.
 - Confidence rises fast: Entrance went from 0.55 to 0.95 in 20 minutes of live learning. It measures how much
   quiet sound has been accepted and how well the tone and modulation evidence agrees, not how long the profile
   has held. It does not prove the fingerprint holds only camera noise: a steady hum or fan in the room is
@@ -326,7 +326,7 @@ in Frigate.
   mature after 3 days). To cut less, lower the third control in the stream's `controls=` (now 30 dB; it was 20 dB until 2026-12-16); the limit is
   applied per band.
 - The A/B player in the page switches between two live streams: they are not sample-aligned (typically tens of
-  milliseconds apart). Volume is the same, but Voice Focus is louder than Natural by its own make-up gain.
+  milliseconds apart). Volume is the same, but Voice Focus is louder than Ambient by its own make-up gain.
 - `overruns` counts audio blocks whose processing took more than half their real-time length. It was 1 to 3
   per camera in the first 30 minutes on a busy host (load average above 7 on 4 CPUs). The ring never
   overflowed (`dropped_samples` stayed 0), but the effect of a slow block on the live stream's timing was not
@@ -338,6 +338,6 @@ in Frigate.
 
 Where a container publishes the engine's RTSP port on the host's LAN address (Frigate does, for Home Assistant),
 0.1.30 refuses to start (`A saved connection port is occupied`). 0.1.31 probes only loopback for the two
-loopback-only listeners. Roll Natural back by keeping 0.1.31, never by returning to 0.1.30 on such a host.
+loopback-only listeners. Roll Ambient back by keeping 0.1.31, never by returning to 0.1.30 on such a host.
 HomeKit and WebRTC were not re-tested after the redeploy: ports 20001/udp, 20002 and 1986 are listening and the
 Apple Home container was not restarted, but no iPhone stream was opened.

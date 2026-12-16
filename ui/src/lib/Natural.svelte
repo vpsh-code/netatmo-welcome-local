@@ -71,9 +71,9 @@
   const nightWindow = $derived(ready ? s.days?.slice().sort((a, b) => b.day - a.day)[0] : null);
 </script>
 
-<section class="natural" aria-label="Natural audio learning">
+<section class="natural" aria-label="Ambient: camera noise learning">
   <div class="head">
-    <h2>Natural audio</h2>
+    <h2>Ambient: camera noise learning</h2>
     {#if ready}
       <span class="chip" class:warn={stale}>{stale ? 'No recent update' : MATURITY[s.maturity] ?? s.maturity}</span>
     {/if}

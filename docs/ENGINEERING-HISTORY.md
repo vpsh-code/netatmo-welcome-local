@@ -801,13 +801,13 @@ single convolution kernel, and fixed descriptor cleanup in an experimental
 plugin build. The independent native packet processor and split video
 path remain prototypes. See OPTIMIZATIONS.md for measurements.
 
-## 2026-12-15 — Natural self-noise engine
+## 2026-12-15 — Ambient self-noise engine
 
 Reference archives (`netatmo-fourier`, `welcome-hybrid`, `welcome-ground-truth`, `netatmo-speech-results`,
 `welcome-pulse`) were extracted into a scratch directory outside Git and treated as research. The reference
 scorer was reproduced first (scores match `scores.csv` to 1e-12; Entrance quiet 0.934291, Living Room 0.823950).
 It counts the whole background, real room sounds included, as noise, and its 8 Hz bins are not available to a
-16 ms streaming engine, so Natural is not expected to reach those figures and does not.
+16 ms streaming engine, so Ambient is not expected to reach those figures and does not.
 
 Built `audio/natural.c`, the page, the stream recipes and the monitoring units, then deployed to the two
 cameras on the Frigate host beside the existing streams. Defects found and fixed along the way:
@@ -816,7 +816,7 @@ cameras on the Frigate host beside the existing streams. Defects found and fixed
   camera's own Opus is not offered there. A/B Original is now `<camera>_natural_original`, the same path with the
   filter bypassed (same delay, codec and gain), and `_natural_removed` also offers AAC.
 - 2026-12-16: after listening, the defaults were changed to a 30 dB cut limit, a 1.5 times noise over-estimate and
-  a deeper, wider tone cut (see `NATURAL-VALIDATION.md`). Both fingerprints reloaded unchanged; the engine
+  a deeper, wider tone cut (see `AMBIENT-VALIDATION.md`). Both fingerprints reloaded unchanged; the engine
   restarted in about two seconds.
 - 2026-12-16 08:25 to 08:36 UTC: the throb canceller used `atan2f` and `hypotf`, which bind to glibc 2.43 and 2.35
   symbol versions, so the plugin did not load in the image (glibc 2.41) and both `_natural` streams were down, and
@@ -825,9 +825,9 @@ cameras on the Frigate host beside the existing streams. Defects found and fixed
   than glibc 2.34, and `package-natural.sh` loads both plugins inside the built image and removes the tag if either
   fails (checked against the broken build). The 0.1.30 Frigate stream restarts today matched my restarts of the engine:
   no disconnect of the Voice Focus restream was logged between 21:33 and 07:49.
-- 2026-12-16: "Hear what is removed" is offered for Voice Focus as well as Natural and hidden on Original. The
-  FFmpeg in the image cannot subtract one signal from another, so a second descriptor in the Natural library does it
-  (see `NATURAL-VALIDATION.md`). Headphone listening showed the 24 Hz throb and the hiss still audible, so the
+- 2026-12-16: "Hear what is removed" is offered for Voice Focus as well as Ambient and hidden on Original. The
+  FFmpeg in the image cannot subtract one signal from another, so a second descriptor in the Ambient library does it
+  (see `AMBIENT-VALIDATION.md`). Headphone listening showed the 24 Hz throb and the hiss still audible, so the
   noise over-estimate went to 2.0; the Living Room then lost loud-speech quality to the deeper tone cut at 1.7 kHz,
   so tone cuts below 3.5 kHz keep the gentle shape.
 - 2026-12-16: the Living Room's learning panel showed no statistics. The plugin reads its camera id with `+ 0.5`,

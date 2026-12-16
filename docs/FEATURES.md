@@ -141,4 +141,4 @@ inspection, Bluetooth helper and physical acceptance pending. USB unavailable.
 
 H.264 passthrough keeps queued access units independent. The snapshot
 encoder and enhanced stereo Opus output are covered by the Linux AV tests.
-| F041 | Natural camera self-noise engine, learned per camera and kept across restarts, with an Original / Natural / Voice Focus selector and a learning panel (off by default, beside the existing streams) | Two cameras live on the Frigate host since 2026-12-15; leave-one-recording-out validation in `docs/NATURAL-VALIDATION.md`; overnight learning pending |
+| F041 | Ambient camera self-noise engine, learned per camera and kept across restarts, with an Original / Ambient / Voice Focus selector and a learning panel (off by default, beside the existing streams) | Two cameras live on the Frigate host since 2026-12-15; leave-one-recording-out validation in `docs/AMBIENT-VALIDATION.md`; overnight learning pending |

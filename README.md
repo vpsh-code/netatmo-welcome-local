@@ -21,7 +21,7 @@ The camera already speaks a local protocol (HomeKit). Welcome Local uses it. **N
 ![A short path from camera to screen, and audio before and after noise removal](docs/images/benefits.svg)
 
 - ⚡ **Near real-time.** Video comes straight from the camera and is not re-encoded. A network cable works best; Wi-Fi can occasionally stutter. <sub>Judged by eye; delay is not yet measured.</sub>
-- 🔊 **Two ways to clean the camera's sound, plus the original.** **Voice Focus** is [DeepFilterNet](https://github.com/Rikorose/DeepFilterNet), a neural voice isolator by other people: it keeps voices and turns down everything else, so a cricket or breaking glass goes too. **Natural** is this project's own algorithm (preview): it learns each camera's own hiss, whine and throb and takes out only that, so the rest of the room stays. **Original** is the camera unchanged. Sound works on iPhone, iPad, WebRTC and Apple Home. [Which to use, and how it works](docs/NATURAL-ENGINE.md).
+- 🔊 **Two ways to clean the camera's sound, plus the original.** **Voice Focus** is [DeepFilterNet](https://github.com/Rikorose/DeepFilterNet), a neural voice isolator by other people: it keeps voices and turns down everything else, so a cricket or breaking glass goes too. **Ambient** is this project's own algorithm (preview): it learns each camera's own hiss, whine and throb and takes out only that, so the rest of the room stays. **Original** is the camera unchanged. Sound works on iPhone, iPad, WebRTC and Apple Home. [How each is made, with diagrams](docs/AUDIO-ARCHITECTURE.md), and [which to use](docs/AMBIENT-ENGINE.md).
 - 🪶 **Light.** About 20 MB to download (Linux), 17 MB on a Mac. On a 2016 desktop CPU (i5-6500T) the noise removal used about 12% of one core per camera, and the AAC track for iPhone and iPad 2 to 3%.
 - 🔌 **Fits your setup.** Feeds [Frigate](#-use-it-with-frigate) and, experimentally, [Apple Home](#-add-a-camera-to-apple-home).
 
@@ -45,6 +45,27 @@ It tells you what it will do and asks first. Then pick a way:
 | Wi-Fi setup | ✅ over Bluetooth | ✅ `--wifi` (needs a Bluetooth adapter), or skip it if the camera is already on the network |
 | Add a camera | press **+** | `./pair.sh --name door` |
 | PIN | typed in the page | typed in the terminal (hidden) |
+
+### 🔗 After the install: the link, and Ambient
+
+The private link to the page is **not printed** (it carries a key). Open it any time, even after clearing the screen:
+
+```sh
+./welcome.sh --url        # prints the link      ./welcome.sh --open   # opens it in the browser here
+./welcome.sh --status     # running? which version? which cameras?
+./welcome.sh --ambient on # adds the Ambient and Voice Focus listening options to every camera, restarts only Welcome
+```
+
+> **Preview:** these steps need an image that contains Ambient, and none is published yet. Until then build it from this branch: [Trying it from this branch](docs/AMBIENT-ENGINE.md#trying-it-from-this-branch).
+
+| You are | Steps |
+|---|---|
+| New | `git clone`, `./install.sh`, `./welcome.sh --url`, add a camera on the page, then `./welcome.sh --ambient on` |
+| Already running Welcome | `./update.sh` (keeps your cameras, restarts only Welcome), then `./welcome.sh --ambient on` |
+| Next to Frigate (Compose) | `./update.sh`, then `WELCOME_TZ='your POSIX zone, e.g. CET-1CEST,M3.5.0,M10.5.0/3' ./welcome.sh --ambient on` (the container is found by itself; only Welcome restarts, Frigate reconnects once) |
+
+Ambient starts nearly untouched and improves as it learns the camera: usable after a few hours, better after a night,
+settled after about three days. It is a preview (see [Known issues](docs/KNOWN-ISSUES.md)); `./welcome.sh --ambient off` takes it away and keeps what it learned.
 
 Stuck? 🩺 `./doctor.sh` explains in plain words. Its output has no keys, PINs or passwords, so it is safe to paste into a report.
 
@@ -170,6 +191,7 @@ Three things must cross between the networks. A guest or "client isolation" sett
 | | |
 |---|---|
 | `./install.sh` | Plan, ask, install, start. `--yes` skips the question, `--uninstall` removes it (cameras kept), `--pair` same as `./pair.sh`. |
+| `./welcome.sh` | Everyday command: `--url` (the private link), `--open`, `--status`, `--ambient on|off`, `--start`, `--stop`, `--update`, `--doctor`, `--pair`. |
 | `./stop.sh` | Stop Welcome and the Bluetooth helper. |
 | `./doctor.sh` | All checks. Also: `log`, `network`, `app`, `bluetooth`, `blocker` (why can't the computer reach the camera). |
 
