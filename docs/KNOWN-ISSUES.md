@@ -320,10 +320,10 @@ in Frigate.
 - Confidence rises fast: Entrance went from 0.55 to 0.95 in 20 minutes of live learning. It measures how much
   quiet sound has been accepted and how well the tone and modulation evidence agrees, not how long the profile
   has held. It does not prove the fingerprint holds only camera noise: a steady hum or fan in the room is
-  learned with it, and by then every band is at its 20 dB cut limit. On the live feed the level of the whole
+  learned with it, and by then the bands are at or near their cut limit. On the live feed the level of the whole
   quiet floor fell 10 to 19 dB (median, 30 s) and 16 to 21 dB at its quietest moments. `maturity` is the slow
   measure (starting, provisional under 30 minutes of accepted sound, learning under 6 hours, established, then
-  mature after 3 days). To cut less, lower the third control in the stream's `controls=` (20 dB); the limit is
+  mature after 3 days). To cut less, lower the third control in the stream's `controls=` (now 30 dB; it was 20 dB until 2026-12-16); the limit is
   applied per band.
 - The A/B player in the page switches between two live streams: they are not sample-aligned (typically tens of
   milliseconds apart). Volume is the same, but Voice Focus is louder than Natural by its own make-up gain.

@@ -815,6 +815,9 @@ cameras on the Frigate host beside the existing streams. Defects found and fixed
 - The page's A/B view and "hear what is removed" were silent: they play over MP4, which carries AAC, and the
   camera's own Opus is not offered there. A/B Original is now `<camera>_natural_original`, the same path with the
   filter bypassed (same delay, codec and gain), and `_natural_removed` also offers AAC.
+- 2026-12-16: after listening, the defaults were changed to a 30 dB cut limit, a 1.5 times noise over-estimate and
+  a deeper, wider tone cut (see `NATURAL-VALIDATION.md`). Both fingerprints reloaded unchanged; the engine
+  restarted in about two seconds.
 - The saved profile was never reloaded after a restart: its checksum covered the trailing struct padding.
   It now covers `offsetof(Profile, crc)`. Earlier "restart" results had not used the saved profile and were rerun.
 - A higher high-pass cost waveform fidelity at +20 dB (12 Hz kept, higher values trade it for quiet-room gain).

@@ -704,7 +704,7 @@ pub fn natural_camera_id(name: &str, source: &str) -> u32 {
 /// attenuation (dB), subsonic cutoff (Hz).
 fn natural_recipe(name: &str, id: u32, mode: u8) -> String {
     format!(
-        "ffmpeg:{name}_local#video=copy#audio=opus#raw=-af aresample=16000,aformat=channel_layouts=mono,ladspa=file={NATURAL_PLUGIN_PATH}:plugin=natural_mono:controls={id}|{mode}|20|12,aresample=48000 -ar 48000 -ac 2 -max_interleave_delta 100000 -flush_packets 1 -muxdelay 0"
+        "ffmpeg:{name}_local#video=copy#audio=opus#raw=-af aresample=16000,aformat=channel_layouts=mono,ladspa=file={NATURAL_PLUGIN_PATH}:plugin=natural_mono:controls={id}|{mode}|30|12,aresample=48000 -ar 48000 -ac 2 -max_interleave_delta 100000 -flush_packets 1 -muxdelay 0"
     )
 }
 fn local_source(v: &Value) -> Option<&str> {
@@ -1945,15 +1945,15 @@ mod tests {
         let streams = get_map(&v, "streams").unwrap();
         assert_eq!(streams.get(key("door_enhanced")).and_then(Value::as_str), Some("ffmpeg:door_local"));
         let rec = streams.get(key("door_natural")).unwrap()[0].as_str().unwrap().to_owned();
-        assert!(rec.contains("plugin=natural_mono:controls=1193046|0|20|12"), "{rec}");
+        assert!(rec.contains("plugin=natural_mono:controls=1193046|0|30|12"), "{rec}");
         assert!(!rec.contains("volume") && !rec.contains("highpass") && !rec.contains("acompressor"));
-        assert!(streams.get(key("door_natural_removed")).unwrap()[0].as_str().unwrap().contains("|1|20|12"));
+        assert!(streams.get(key("door_natural_removed")).unwrap()[0].as_str().unwrap().contains("|1|30|12"));
         // The page plays these over MP4, which needs AAC; the original is the same path with the filter bypassed.
         for suffix in ["natural", "natural_removed", "natural_original"] {
             let entry = streams.get(key(&format!("door_{suffix}"))).unwrap();
             assert!(entry.as_sequence().unwrap().iter().any(|e| e.as_str() == Some(&format!("ffmpeg:door_{suffix}#audio=aac"))));
         }
-        assert!(streams.get(key("door_natural_original")).unwrap()[0].as_str().unwrap().contains("|2|20|12"));
+        assert!(streams.get(key("door_natural_original")).unwrap()[0].as_str().unwrap().contains("|2|30|12"));
         assert_eq!(v["preload"]["door_natural"].as_str(), Some("audio"));
         assert!(fs::read_to_string(dir.join("natural/timezone")).unwrap().starts_with("CET-1CEST"));
         assert_eq!(natural_disable(&path).unwrap(), 8);
