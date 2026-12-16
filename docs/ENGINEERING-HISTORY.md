@@ -818,6 +818,13 @@ cameras on the Frigate host beside the existing streams. Defects found and fixed
 - 2026-12-16: after listening, the defaults were changed to a 30 dB cut limit, a 1.5 times noise over-estimate and
   a deeper, wider tone cut (see `NATURAL-VALIDATION.md`). Both fingerprints reloaded unchanged; the engine
   restarted in about two seconds.
+- 2026-12-16 08:25 to 08:36 UTC: the throb canceller used `atan2f` and `hypotf`, which bind to glibc 2.43 and 2.35
+  symbol versions, so the plugin did not load in the image (glibc 2.41) and both `_natural` streams were down, and
+  the learners stopped, for about eleven minutes. Voice Focus, Original and Frigate were unaffected. I had not
+  loaded the plugin in the image before shipping. Now `build-natural.sh` refuses a plugin that needs anything newer
+  than glibc 2.34, and `package-natural.sh` loads both plugins inside the built image and removes the tag if either
+  fails (checked against the broken build). The 0.1.30 Frigate stream restarts today matched my restarts of the engine:
+  no disconnect of the Voice Focus restream was logged between 21:33 and 07:49.
 - 2026-12-16: "Hear what is removed" is offered for Voice Focus as well as Natural and hidden on Original. The
   FFmpeg in the image cannot subtract one signal from another, so a second descriptor in the Natural library does it
   (see `NATURAL-VALIDATION.md`). Headphone listening showed the 24 Hz throb and the hiss still audible, so the

@@ -47,6 +47,11 @@ waits on the live path.
   silence and gaps. Per bin it uses a mean clamped to 8 times the median. It finds tones in a 1024-point
   spectrum (line at least 6 dB above its neighbours, tracked as it drifts) and cyclic modulation by complex
   demodulation of the 3 to 7.5 kHz envelope, and it only believes a candidate when the long-run profile agrees.
+- **Throb canceller.** Some cameras pulse their hiss at a steady rate (the two here, at 24.0 Hz). Once the learner
+  has confirmed a rate between 12 and 40 Hz with enough strength and confidence, the live path follows the pulse
+  with a running complex demodulation of the 3 to 7.5 kHz energy (tracking time 6 s) and lets the noise estimate rise
+  and fall with it, so the cut deepens at each peak. Energy well above the learned noise is clamped, so a real sound
+  carries no 24 Hz structure into the estimate. Scaling its depth above 1 was unstable and is not used.
 - **Three timescales**: fast (tau 20 s), slow (12 h, with a shorter constant while the profile is young) and
   historical (14 days), with `alpha = exp(-dt/tau)`. Epochs between 01:00 and 04:00 local time weigh 1.5 times
   more when they are also acoustically quiet. A sound is not called camera noise just because it persists:

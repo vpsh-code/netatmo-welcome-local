@@ -150,8 +150,8 @@ static void fft(float *re, float *im, int n, int inverse) {
 /* Tunables. Defaults are the shipped values; natural_test_tune exists for the validation harness only. */
 /* 0 noise over-estimate, 1 decision-directed weight, 2 attack, 3 release, 4 tone cuts on, 5 -, 6 decision-directed,
  * 7 spectral floor, 8 tone cut depth per dB of line excess, 9 tone cut maximum depth (dB), 10 tone cut Q */
-static float TU[12] = {2.0f, 0.93f, 0.5f, 0.15f, 1.0f, 1.0f, 1.0f, 0.003f, 1.5f, 24.0f, 25.0f, 3500.0f};
-void natural_test_tune(int i, float v) { if (i >= 0 && i < 12) TU[i] = v; }
+static float TU[15] = {2.0f, 0.93f, 0.5f, 0.15f, 1.0f, 1.0f, 1.0f, 0.003f, 1.5f, 24.0f, 25.0f, 3500.0f, 1.0f, 6.0f, 1.0f};
+void natural_test_tune(int i, float v) { if (i >= 0 && i < 15) TU[i] = v; }
 
 /* ---------------------------------------------------------------- published parameters */
 typedef struct {
@@ -160,6 +160,7 @@ typedef struct {
     float lf[NLINES], ld[NLINES]; /* tone frequency (Hz) and cut depth (dB, positive) */
     int nlines;
     float conf;
+    float mod_hz;       /* confirmed modulation of the high-band hiss (Hz), 0 = none */
     float supp_db[NBANDS]; /* estimated suppression of camera-like noise per band; an estimate, not ground truth */
 } Params;
 
@@ -193,6 +194,8 @@ struct Natural {
     float ola[NFFT];
     float out_blk[HOP];
     float ssm[BINS], clean[BINS], gs[BINS], band_gain_db[NBANDS];
+    double th_phi;                  /* throb canceller: phase of the confirmed modulation, */
+    float th_re, th_im, th_ebar;    /* its running demodulation and mean level of the 3 to 7.5 kHz energy */
     int pos, fill;
     Biquad hp, notch[NLINES];
     double hp_fc;
@@ -373,6 +376,7 @@ static void publish(Natural *s) {
     }
     q->nlines = n;
     q->conf = P->conf;
+    q->mod_hz = (P->conf > 0.4f && P->mod_hz >= 12 && P->mod_hz <= 40 && P->mod_strength > 0.03f) ? P->mod_hz : 0;
     {   /* estimated suppression of camera-like noise per band (noise-only input): an estimate */
         float fl = powf(10.0f, -s->maxatt / 20.0f);
         for (int b = 0; b < NBANDS; b++) {
@@ -882,9 +886,31 @@ static void frame_live(Natural *s, int mode, float floor_gain) {
     }
     float P[BINS], g[BINS];
     for (int k = 0; k < BINS; k++) P[k] = (re[k] * re[k] + im[k] * im[k]) / 128.0f;
+    /* Throb canceller. Some cameras pulse their hiss at a steady rate (about 24 Hz). Once the learner has
+     * confirmed that rate, follow the pulse with a running complex demodulation of the 3 to 7.5 kHz energy and
+     * let the noise estimate rise and fall with it, so the Wiener gain cuts deeper at each peak. Energy well above
+     * the learned noise (a real sound) is clamped, so it carries no 24 Hz structure into the estimate. */
+    float throb = 1.0f;
+    if (TU[12] > 0.5f && q->mod_hz > 0 && mode != 2) {
+        float e = 0, e0 = 0;
+        for (int k = 48; k <= 120; k++) { e += P[k]; e0 += q->pn[k]; }
+        if (e0 > 0) {
+            float ec = e < 2 * e0 ? e : 2 * e0, a = expf(-(float)(HOP / FS) / TU[13]);
+            if (s->th_ebar <= 0) s->th_ebar = e0;
+            double ph = s->th_phi;
+            s->th_ebar = a * s->th_ebar + (1 - a) * ec;
+            float x = ec - s->th_ebar;
+            s->th_re = a * s->th_re + (1 - a) * x * (float)cos(ph);
+            s->th_im = a * s->th_im - (1 - a) * x * (float)sin(ph);
+            s->th_phi = fmod(ph + 2 * 3.14159265358979323846 * q->mod_hz * HOP / FS, 2 * 3.14159265358979323846);
+            float amp = 2 * sqrtf(s->th_re * s->th_re + s->th_im * s->th_im) / (s->th_ebar + 1e-20f);
+            throb = 1.0f + TU[14] * fminf(amp, 0.8f) * (float)cos(ph + atan2((double)s->th_im, (double)s->th_re));
+        }
+    }
     for (int k = 0; k < BINS; k++) {
         float pf = 0.25f * P[k ? k - 1 : 1] + 0.5f * P[k] + 0.25f * P[k < BINS - 1 ? k + 1 : BINS - 2];
         float pn = q->pn[k];
+        if (k >= 48 && k <= 120) pn *= throb;
         float G;
         if (pn <= 0) { G = 1.0f; s->clean[k] = P[k]; }
         else if (TU[6] > 0.5f) {
