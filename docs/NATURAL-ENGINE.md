@@ -14,10 +14,10 @@ and the [validation record](NATURAL-VALIDATION.md) for what it does not do.
 waits on the live path.
 
 - **Live path** (16 kHz, 16 ms delay: 256-point square-root-Hann STFT, hop 64, overlap-add). A 2nd-order
-  high-pass at 12 Hz, up to six narrow cuts at tones the engine found (1 to 7.8 kHz, at most 12 dB, scaled by
-  confidence), and a per-bin Wiener gain from the learned noise spectrum with decision-directed a priori SNR.
-  The gain is raised to the power of the confidence, so an unproven fingerprint cuts little. The floor is 20 dB
-  of cut; gains are smoothed in time (attack 0.5, release 0.15) and across three bins to avoid musical noise.
+  high-pass at 12 Hz, up to six cuts at tones the engine found (1 to 7.8 kHz, Q 25 so a drifting whine stays inside, 1.5 dB per
+  dB of measured line excess, at most 24 dB, scaled by confidence), and a per-bin Wiener gain from the learned noise spectrum with decision-directed a priori SNR.
+  The gain is raised to the power of the confidence, so an unproven fingerprint cuts little. The noise estimate is over-subtracted by 1.5 times. The floor is 30 dB
+  of cut (the third control); gains are smoothed in time (attack 0.5, release 0.15) and across three bins to avoid musical noise.
 - **Learner** (separate thread, fed by a lock-free ring). It watches 10 s epochs and accepts only quiet,
   steady ones: it rejects speech and transients (a moving quiet-floor tracker plus a hold), clipping, digital
   silence and gaps. Per bin it uses a mean clamped to 8 times the median. It finds tones in a 1024-point

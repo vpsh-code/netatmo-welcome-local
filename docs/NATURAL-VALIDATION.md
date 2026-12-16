@@ -170,3 +170,19 @@ on the >40 Hz band (0.9977 and 0.9970).
 | camera | 0-40 | 40-125 | 125-250 | 250-500 | 500-1000 | 1000-2000 | 2000-3500 | 3500-5500 | 5500-8000 |
 |---|---|---|---|---|---|---|---|---|---|
 | living_room | 22.2 | 18.6 | 19.4 | 19.6 | 17.7 | 19.0 | 17.0 | 14.9 | 14.9 |
+
+## Tuning run, 2026-12-16 (entrance, held-out recording 2, 3 training passes)
+
+The tables above use the first defaults (cut limit 20 dB, noise estimate x1.0, tone cut 0.8 per dB of excess,
+at most 12 dB, Q 60). After listening, the live Entrance output still held a 5.5 kHz whine and a 1 to 5 kHz hiss
+cut by only 8 to 11 dB. Variants, with `natural_test_tune`:
+
+| Variant | quiet cut dB 1-2k / 2-3.5k / 3.5-5k / 5-6k / 6-8k | SI-SDR full +20 / +10 / 0 dB | sounds alone at +10 (cricket, alarm, whisper, footsteps) |
+|---|---|---|---|
+| A first defaults | 11.4 / 9.4 / 7.7 / 7.2 / 8.6 | 20.9 / 13.8 / 5.5 | -0.11, -0.06, -0.09, -0.87 |
+| B cap 30, tone 1.5/24/Q25 | 18.5 / 13.1 / 10.8 / 9.2 / 6.8 | 19.9 / 14.4 / 5.3 | -0.14, -0.11, -0.26, -0.93 |
+| **C B + noise x1.5 (now live)** | 24.3 / 17.7 / 14.8 / 12.8 / 9.4 | 20.0 / 14.4 / 7.3 | -0.15, -0.14, -0.30, -0.97 |
+| D B + noise x2.0 | 26.2 / 18.8 / 15.9 / 14.8 / 15.8 | 20.0 / 15.3 / 7.3 | -0.16, -0.16, -0.35, -1.01 |
+
+C costs about 1 dB of SI-SDR above 40 Hz at +20 dB (23.2 to 21.4). D cuts more and gives up another 0.4 dB there.
+Only the Entrance recording was used for this comparison.
