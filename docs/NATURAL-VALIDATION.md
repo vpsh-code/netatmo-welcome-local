@@ -210,3 +210,16 @@ samples at 48 kHz leaves 13.5% of the energy of the loudest 10% of a speech clip
 leave 82% and 184%. With the plugin's own DeepFilterNet output against the FFmpeg chain's, correlation is 0.995 at
 that delay. In a quiet room the live Voice Focus stream sits at the floor (median -120 dBFS) and its removed stream
 is about the original (-48 against -45 dBFS).
+
+### Throb canceller, 2026-12-16
+
+Absolute power of the 24 Hz line in the 3 to 7.5 kHz envelope, output against original, held-out recording 2:
+
+| Camera | without | with, tracking 3 s | with, tracking 6 s (live) |
+|---|---|---|---|
+| Entrance | -10.4 dB | -14.4 dB | -15.7 dB |
+| Living Room | -14.2 dB | -19.6 dB | -19.8 dB |
+
+Speech SI-SDR changed by 0.2 dB or less. Live, 45 s of each camera's original and Natural stream at the same time:
+the 24 Hz line is 20.9 dB (Entrance) and 20.2 dB (Living Room) below the original, the 3 to 7.5 kHz hiss 21.1 and
+18.3 dB below, 1 to 3 kHz 16.8 and 16.3 dB below. One 45 s sample each; the room was not silent.
