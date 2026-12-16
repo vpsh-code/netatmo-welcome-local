@@ -818,6 +818,10 @@ cameras on the Frigate host beside the existing streams. Defects found and fixed
 - 2026-12-16: after listening, the defaults were changed to a 30 dB cut limit, a 1.5 times noise over-estimate and
   a deeper, wider tone cut (see `NATURAL-VALIDATION.md`). Both fingerprints reloaded unchanged; the engine
   restarted in about two seconds.
+- 2026-12-16: the Living Room's learning panel showed no statistics. The plugin reads its camera id with `+ 0.5`,
+  which a 32-bit float cannot hold from 2^23 up, so an odd id (Living Room's) was rounded up and the engine wrote
+  its files under another name than the page read. Ids are now made even above 2^23 before they enter the recipe;
+  the Living Room's learned fingerprint kept its file and was not lost.
 - The saved profile was never reloaded after a restart: its checksum covered the trailing struct padding.
   It now covers `offsetof(Profile, crc)`. Earlier "restart" results had not used the saved profile and were rerun.
 - A higher high-pass cost waveform fidelity at +20 dB (12 Hz kept, higher values trade it for quiet-room gain).
