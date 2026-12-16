@@ -678,7 +678,14 @@ const NATURAL_REMOVED_SUFFIX: &str = "_natural_removed";
 const NATURAL_ORIGINAL_SUFFIX: &str = "_natural_original";
 /// A stable 24-bit camera identity: the low three bytes of the HomeKit device id (a MAC address)
 /// when the source carries one, otherwise a hash of the stream name. Never an IP address.
+/// The id the plugin will really see. A LADSPA control is a 32-bit float and the plugin rounds it with
+/// `+ 0.5`; from 2^23 up a float cannot hold the half, so an odd id comes back one higher. Making the id
+/// even there keeps the recipe, the plugin's file names and the page in agreement.
 pub fn natural_camera_id(name: &str, source: &str) -> u32 {
+    let id = natural_camera_id_raw(name, source);
+    if id >= 1 << 23 && id & 1 == 1 { id + 1 } else { id }
+}
+fn natural_camera_id_raw(name: &str, source: &str) -> u32 {
     let hex: String = source
         .split("device_id=")
         .nth(1)
@@ -1939,6 +1946,12 @@ mod tests {
         fs::set_permissions(&path, fs::Permissions::from_mode(0o600)).unwrap();
         fs::set_permissions(&dir, fs::Permissions::from_mode(0o700)).unwrap();
         assert_eq!(natural_camera_id("door", local), 0x123456);
+        // Above 2^23 an odd id would be rounded up by the plugin's float handling; it is made even up front.
+        for id in [0xF7_75FDu32, 0xBD_8CFE, 0x80_0001, 0x7F_FFFF, 0xFF_FFFF] {
+            let source = format!("homekit://192.0.2.9:5001?device_id=02:00:5E:{:02X}:{:02X}:{:02X}", id >> 16, (id >> 8) & 255, id & 255);
+            let seen = natural_camera_id("x", &source);
+            assert_eq!(((seen as f32) + 0.5) as u32, seen, "{id:06x}");
+        }
         assert_eq!(natural_enable(&path, Some("CET-1CEST,M3.5.0,M10.5.0/3")).unwrap(), 2);
         assert_eq!(natural_enable(&path, None).unwrap(), 2); // repeatable
         let (_, v) = load(&path).unwrap();
