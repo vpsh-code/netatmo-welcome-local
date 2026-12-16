@@ -7,5 +7,5 @@ cd "$(dirname -- "$0")/.."
 out=${1:?usage: build-natural.sh OUTFILE}
 flags=(-O3 -fno-math-errno -fPIC -fvisibility=hidden -shared)
 [[ $(uname -s) == Darwin ]] || flags+=(-s)
-"${CC:-cc}" "${flags[@]}" -Wall -Wextra audio/natural.c -o "$out" -lm -lpthread
+"${CC:-cc}" "${flags[@]}" -Wall -Wextra audio/natural.c -o "$out" -lm -lpthread -ldl
 chmod 0755 "$out"

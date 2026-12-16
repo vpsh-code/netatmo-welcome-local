@@ -186,3 +186,27 @@ cut by only 8 to 11 dB. Variants, with `natural_test_tune`:
 
 C costs about 1 dB of SI-SDR above 40 Hz at +20 dB (23.2 to 21.4). D cuts more and gives up another 0.4 dB there.
 Only the Entrance recording was used for this comparison.
+
+### Second tuning run, 2026-12-16: the tone cut must stay gentle in the speech range
+
+On the Living Room the deeper, wider tone cut lowered loud-speech SI-SDR from 21.1 to 17.4 dB, because its tone
+is at 1.7 kHz, inside the voice. Turning the tone cuts off returned it to 19.8 dB. Cuts below 3.5 kHz now keep the
+original gentle shape (up to 12 dB, Q 60); the deep, wide cut applies above it, where the whines are. Live default:
+noise estimate x2.0 with that split. Held-out recording 2, 3 training passes:
+
+| Camera | quiet cut dB 1-2k / 2-3.5k / 3.5-5k / 5-6k / 6-8k | SI-SDR full +20 / +10 / 0 dB (first defaults: Entrance 20.9 / 13.8 / 5.5, Living Room 21.1 / 15.6 / 7.4) | above 40 Hz at +20 dB (first defaults) |
+|---|---|---|---|
+| Entrance | 23.4 / 19.8 / 16.7 / 14.0 / 10.8 | 21.3 / 15.0 / 7.9 | 22.9 (23.2) |
+| Living Room | 28.5 / 23.1 / 23.1 / 15.5 / 12.4 | 20.9 / 15.7 / 8.2 | 21.6 (22.1) |
+
+So loud speech above 40 Hz costs 0.3 to 0.5 dB, and quiet-room speech improves. Not run on the Living Room's other
+recordings or on the environmental fixtures beyond cricket, alarm, whisper and footsteps (within 1.1 dB).
+
+## Voice Focus removed sound, 2026-12-16
+
+`dfn_removed_mono` (in `audio/dfn_removed.h`) loads the DeepFilterNet plugin and subtracts its output from the
+camera sound. The image's FFmpeg has no filter for that. The alignment delay was found by scanning: 958 to 959
+samples at 48 kHz leaves 13.5% of the energy of the loudest 10% of a speech clip in the difference, 940 or 980
+leave 82% and 184%. With the plugin's own DeepFilterNet output against the FFmpeg chain's, correlation is 0.995 at
+that delay. In a quiet room the live Voice Focus stream sits at the floor (median -120 dBFS) and its removed stream
+is about the original (-48 against -45 dBFS).

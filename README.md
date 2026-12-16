@@ -21,7 +21,7 @@ The camera already speaks a local protocol (HomeKit). Welcome Local uses it. **N
 ![A short path from camera to screen, and audio before and after noise removal](docs/images/benefits.svg)
 
 - ⚡ **Near real-time.** Video comes straight from the camera and is not re-encoded. A network cable works best; Wi-Fi can occasionally stutter. <sub>Judged by eye; delay is not yet measured.</sub>
-- 🔊 **Camera noise, removed.** [DeepFilterNet](https://github.com/Rikorose/DeepFilterNet), a neural noise remover, takes out the Netatmo Welcome's own hiss, hum and whine, whichever unit you have, and quiet sounds are boosted. It is made for voices, so other sounds such as a cricket or breaking glass are turned down too; **Original** is one click away. Sound works on iPhone, iPad, WebRTC and Apple Home. [Details](docs/CAMERA-NOISE-FILTER.md).
+- 🔊 **Two ways to clean the camera's sound, plus the original.** **Voice Focus** is [DeepFilterNet](https://github.com/Rikorose/DeepFilterNet), a neural voice isolator by other people: it keeps voices and turns down everything else, so a cricket or breaking glass goes too. **Natural** is this project's own algorithm (preview): it learns each camera's own hiss, whine and throb and takes out only that, so the rest of the room stays. **Original** is the camera unchanged. Sound works on iPhone, iPad, WebRTC and Apple Home. [Which to use, and how it works](docs/NATURAL-ENGINE.md).
 - 🪶 **Light.** About 20 MB to download (Linux), 17 MB on a Mac. On a 2016 desktop CPU (i5-6500T) the noise removal used about 12% of one core per camera, and the AAC track for iPhone and iPad 2 to 3%.
 - 🔌 **Fits your setup.** Feeds [Frigate](#-use-it-with-frigate) and, experimentally, [Apple Home](#-add-a-camera-to-apple-home).
 

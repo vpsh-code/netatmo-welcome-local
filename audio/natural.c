@@ -150,8 +150,8 @@ static void fft(float *re, float *im, int n, int inverse) {
 /* Tunables. Defaults are the shipped values; natural_test_tune exists for the validation harness only. */
 /* 0 noise over-estimate, 1 decision-directed weight, 2 attack, 3 release, 4 tone cuts on, 5 -, 6 decision-directed,
  * 7 spectral floor, 8 tone cut depth per dB of line excess, 9 tone cut maximum depth (dB), 10 tone cut Q */
-static float TU[11] = {1.5f, 0.93f, 0.5f, 0.15f, 1.0f, 1.0f, 1.0f, 0.003f, 1.5f, 24.0f, 25.0f};
-void natural_test_tune(int i, float v) { if (i >= 0 && i < 11) TU[i] = v; }
+static float TU[12] = {2.0f, 0.93f, 0.5f, 0.15f, 1.0f, 1.0f, 1.0f, 0.003f, 1.5f, 24.0f, 25.0f, 3500.0f};
+void natural_test_tune(int i, float v) { if (i >= 0 && i < 12) TU[i] = v; }
 
 /* ---------------------------------------------------------------- published parameters */
 typedef struct {
@@ -367,7 +367,7 @@ static void publish(Natural *s) {
         Line *L = &P->lines[i];
         if (L->age >= 5 && L->presence >= 0.6f && L->f >= MIN_LINE_HZ && L->f <= MAX_LINE_HZ) {
             q->lf[n] = L->f;
-            q->ld[n] = fminf(TU[9], TU[8] * L->exc) * P->conf;
+            q->ld[n] = (L->f < TU[11] ? fminf(12.0f, 0.8f * L->exc) : fminf(TU[9], TU[8] * L->exc)) * P->conf;
             n++;
         }
     }
@@ -874,7 +874,7 @@ static void frame_live(Natural *s, int mode, float floor_gain) {
             double f = i < q->nlines ? q->lf[i] : s->lf_cur[i], d = i < q->nlines ? q->ld[i] : 0;
             if (fabs(f - s->lf_cur[i]) > 0.5 || fabs(d - s->ld_cur[i]) > 0.25) {
                 Biquad n;
-                bq_peak(&n, f > 0 ? f : 1000, d, TU[10]);
+                bq_peak(&n, f > 0 ? f : 1000, d, f < TU[11] ? 60.0 : TU[10]);
                 s->notch[i].b0 = n.b0; s->notch[i].b1 = n.b1; s->notch[i].b2 = n.b2; s->notch[i].a1 = n.a1; s->notch[i].a2 = n.a2;
                 s->lf_cur[i] = (float)f; s->ld_cur[i] = (float)d;
             }
@@ -1093,7 +1093,9 @@ void natural_test_params(LADSPA_Handle h, float *pn, float *cb) {
     memcpy(pn, q->pn, sizeof q->pn); memcpy(cb, q->cb, sizeof q->cb);
 }
 
+#include "dfn_removed.h"
+
 __attribute__((visibility("default")))
 const LADSPA_Descriptor *ladspa_descriptor(unsigned long index) {
-    return index == 0 ? &DESCRIPTOR : NULL;
+    return index == 0 ? &DESCRIPTOR : index == 1 ? &DFN_DESCRIPTOR : NULL;
 }

@@ -676,6 +676,11 @@ const NATURAL_SUFFIX: &str = "_natural";
 const NATURAL_REMOVED_SUFFIX: &str = "_natural_removed";
 /// The camera through the same path as Natural but unprocessed (same delay, codec and gain), for fair A/B.
 const NATURAL_ORIGINAL_SUFFIX: &str = "_natural_original";
+/// What Voice Focus (DeepFilterNet) takes out: the camera minus its output, made by `dfn_removed_mono`.
+const ENHANCED_REMOVED_SUFFIX: &str = "_enhanced_removed";
+/// DeepFilterNet's own latency in the Voice Focus chain at 48 kHz, found by scanning for the alignment that
+/// leaves the least of a voice in the difference (958 to 959 samples; 940 or 980 are clearly worse).
+const DFN_ALIGN_SAMPLES: u32 = 959;
 /// A stable 24-bit camera identity: the low three bytes of the HomeKit device id (a MAC address)
 /// when the source carries one, otherwise a hash of the stream name. Never an IP address.
 /// The id the plugin will really see. A LADSPA control is a 32-bit float and the plugin rounds it with
@@ -712,6 +717,11 @@ fn natural_camera_id_raw(name: &str, source: &str) -> u32 {
 fn natural_recipe(name: &str, id: u32, mode: u8) -> String {
     format!(
         "ffmpeg:{name}_local#video=copy#audio=opus#raw=-af aresample=16000,aformat=channel_layouts=mono,ladspa=file={NATURAL_PLUGIN_PATH}:plugin=natural_mono:controls={id}|{mode}|30|12,aresample=48000 -ar 48000 -ac 2 -max_interleave_delta 100000 -flush_packets 1 -muxdelay 0"
+    )
+}
+fn enhanced_removed_recipe(name: &str) -> String {
+    format!(
+        "ffmpeg:{name}_local#video=copy#audio=opus#raw=-af aresample=48000,aformat=channel_layouts=mono,ladspa=file={NATURAL_PLUGIN_PATH}:plugin=dfn_removed_mono:controls=20|150|{DFN_ALIGN_SAMPLES} -ar 48000 -ac 2 -max_interleave_delta 100000 -flush_packets 1 -muxdelay 0"
     )
 }
 fn local_source(v: &Value) -> Option<&str> {
@@ -751,6 +761,15 @@ pub fn natural_enable(path: &Path, tz: Option<&str>) -> Result<usize> {
                     key(&format!("ffmpeg:{n}{NATURAL_REMOVED_SUFFIX}#audio=aac")),
                 ]),
             );
+            if streams.contains_key(key(&format!("{n}_enhanced"))) {
+                streams.insert(
+                    key(&format!("{n}{ENHANCED_REMOVED_SUFFIX}")),
+                    Value::Sequence(vec![
+                        key(&enhanced_removed_recipe(n)),
+                        key(&format!("ffmpeg:{n}{ENHANCED_REMOVED_SUFFIX}#audio=aac")),
+                    ]),
+                );
+            }
             streams.insert(
                 key(&format!("{n}{NATURAL_ORIGINAL_SUFFIX}")),
                 Value::Sequence(vec![
@@ -794,6 +813,7 @@ pub fn natural_disable(path: &Path) -> Result<usize> {
                         s.ends_with(NATURAL_SUFFIX)
                             || s.ends_with(NATURAL_REMOVED_SUFFIX)
                             || s.ends_with(NATURAL_ORIGINAL_SUFFIX)
+                            || s.ends_with(ENHANCED_REMOVED_SUFFIX)
                     })
                 })
                 .cloned()
@@ -1966,10 +1986,13 @@ mod tests {
             let entry = streams.get(key(&format!("door_{suffix}"))).unwrap();
             assert!(entry.as_sequence().unwrap().iter().any(|e| e.as_str() == Some(&format!("ffmpeg:door_{suffix}#audio=aac"))));
         }
+        let vf = streams.get(key("door_enhanced_removed")).unwrap()[0].as_str().unwrap().to_owned();
+        assert!(vf.contains("plugin=dfn_removed_mono:controls=20|150|959"), "{vf}");
+        assert!(streams.get(key("odd_enhanced_removed")).is_none(), "only where Voice Focus exists");
         assert!(streams.get(key("door_natural_original")).unwrap()[0].as_str().unwrap().contains("|2|30|12"));
         assert_eq!(v["preload"]["door_natural"].as_str(), Some("audio"));
         assert!(fs::read_to_string(dir.join("natural/timezone")).unwrap().starts_with("CET-1CEST"));
-        assert_eq!(natural_disable(&path).unwrap(), 8);
+        assert_eq!(natural_disable(&path).unwrap(), 9);
         let (_, v) = load(&path).unwrap();
         assert!(v.get("preload").is_none());
         let streams = get_map(&v, "streams").unwrap();

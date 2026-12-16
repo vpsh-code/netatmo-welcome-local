@@ -1032,7 +1032,7 @@ impl Controller {
         for k in m.keys() {
             if let Some(n) = k.as_str().and_then(|s| s.strip_suffix("_local")) {
                 if valid_name(n) {
-                    list.push(json!({"name":n,"enhanced":m.contains_key(key(&format!("{n}_enhanced"))),"natural":m.contains_key(key(&format!("{n}_natural"))),"imported":m.get(key(&format!("{n}_local"))).and_then(Value::as_str).is_some_and(|s|s.starts_with("rtsp://"))}));
+                    list.push(json!({"name":n,"enhanced":m.contains_key(key(&format!("{n}_enhanced"))),"natural":m.contains_key(key(&format!("{n}_natural"))),"enhanced_removed":m.contains_key(key(&format!("{n}_enhanced_removed"))),"imported":m.get(key(&format!("{n}_local"))).and_then(Value::as_str).is_some_and(|s|s.starts_with("rtsp://"))}));
                 }
             }
         }

@@ -1167,7 +1167,7 @@ impl NativeController {
         let cameras: Vec<Json> = m.keys().filter_map(|k| {
             let n = k.as_str()?.strip_suffix("_local")?;
             if !valid_name(n) { return None; }
-            Some(json!({"name":n,"enhanced":m.contains_key(key(&format!("{n}_enhanced"))),"natural":m.contains_key(key(&format!("{n}_natural"))),"imported":m.get(key(&format!("{n}_local"))).and_then(Value::as_str).is_some_and(|s|s.starts_with("rtsp://"))}))
+            Some(json!({"name":n,"enhanced":m.contains_key(key(&format!("{n}_enhanced"))),"natural":m.contains_key(key(&format!("{n}_natural"))),"enhanced_removed":m.contains_key(key(&format!("{n}_enhanced_removed"))),"imported":m.get(key(&format!("{n}_local"))).and_then(Value::as_str).is_some_and(|s|s.starts_with("rtsp://"))}))
         }).collect();
         Ok(json!(cameras))
     }
