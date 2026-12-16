@@ -11,7 +11,7 @@
 
   let { id } = $props();
   const cam = $derived(app.cameras.find((c) => c.name === id));
-  // Natural is the one to evaluate when it exists; Voice Focus is the DeepFilterNet voice filter.
+  // Ambient (our own camera self-noise cancellation) is the one to evaluate when it exists; Voice Focus is the DeepFilterNet voice filter.
   let mode = $state('');
   let removed = $state(false);       // diagnostic: hear only what the chosen filter takes out
   let compare = $state(false);
@@ -26,7 +26,7 @@
     // A/B plays over MP4, which carries AAC, not the camera's Opus. With Natural on, Original is the same path
     // with the filter bypassed, so both have the same delay, codec and gain.
     { key: 'original', label: 'Original', stream: id + (cam?.natural ? '_natural_original' : '_local') },
-    ...(cam?.natural ? [{ key: 'natural', label: 'Natural', stream: id + '_natural' }, { key: 'removed', label: 'Removed noise', stream: id + '_natural_removed' }] : []),
+    ...(cam?.natural ? [{ key: 'natural', label: 'Ambient', stream: id + '_natural' }, { key: 'removed', label: 'Removed noise', stream: id + '_natural_removed' }] : []),
     ...(cam?.enhanced ? [{ key: 'enhanced', label: 'Voice Focus', stream: id + '_enhanced' }] : []),
     ...(cam?.enhanced_removed ? [{ key: 'enhanced_removed', label: 'Voice Focus removed', stream: id + '_enhanced_removed' }] : []),
   ]);
@@ -121,7 +121,7 @@
     <div class="seg" role="group" aria-label="Audio">
       <button class:on={!compare && want === 'original'} onclick={() => { starting = true; compare = false; mode = 'original'; }}>Original</button>
       {#if cam.natural}
-        <button class:on={!compare && want === 'natural'} onclick={() => { starting = true; compare = false; mode = 'natural'; }}>Natural</button>
+        <button class:on={!compare && want === 'natural'} onclick={() => { starting = true; compare = false; mode = 'natural'; }}>Ambient</button>
       {/if}
       {#if cam.enhanced}
         <button class:on={!compare && want === 'enhanced'} onclick={() => { starting = true; compare = false; mode = 'enhanced'; }}>Voice Focus</button>
@@ -138,7 +138,7 @@
         </label>
       {/if}
     </div>
-    <Natural name={cam.name} />
+    {#if want === 'natural'}<Natural name={cam.name} />{/if}
   {/if}
 
   <details>

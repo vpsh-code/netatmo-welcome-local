@@ -1,34 +1,39 @@
-# Natural: continuous self-noise cancellation for each camera
+# Ambient: continuous self-noise cancellation for each camera
 
-Natural removes the noise a camera makes itself (sensor and power electronics: a steady whine, a 24 Hz throb,
+Ambient removes the noise a camera makes itself (sensor and power electronics: a steady whine, a 24 Hz throb,
 broadband hiss) and keeps the sound of the room. It is not a speech enhancer: it has no voice detector and
 never mutes, gates or rides the gain. DeepFilterNet stays as "Voice Focus".
 
+The name: this is processed sound, so it is not called "natural". **Ambient** is what you hear (the room, with only the
+camera's own noise taken out); the technique is **camera self-noise cancellation**. Inside the code and in saved
+configurations the working name `natural` remains (`natural.c`, `natural_mono`, `*_natural` streams, `natural-enable`),
+so nothing already set up needs to change. The picture of how it and Voice Focus work is in [Audio architecture](AUDIO-ARCHITECTURE.md).
+
 Status: preview, off by default, added beside the existing streams. See [Known issues](KNOWN-ISSUES.md)
-and the [validation record](NATURAL-VALIDATION.md) for what it does not do.
+and the [validation record](AMBIENT-VALIDATION.md) for what it does not do.
 
 ## Three ways to listen
 
-| | Original | Voice Focus | Natural (preview) |
+| | Original | Voice Focus | Ambient (preview) |
 |---|---|---|---|
 | What it is | The camera's own sound | [DeepFilterNet](https://github.com/Rikorose/DeepFilterNet), a neural network by Rikorose and others, plus a make-up gain and a compressor | This project's own algorithm, `audio/natural.c`: a statistical noise profile per camera, no neural network |
 | What it keeps | Everything, including the camera's hiss | Voices. Everything else is turned down, steady noise to near silence | Everything except the sound it learned to be the camera's own |
 | What it needs to know | nothing | nothing about your camera: it recognises voice | Your camera: it learns it from quiet moments, continuously |
-| Sounds like | Hiss and a throb behind everything | Strong, bursty voice; silent between words | Natural room, with the hiss much lower |
-| Hear what is removed | not offered | what Voice Focus takes out | what Natural takes out |
+| Sounds like | Hiss and a throb behind everything | Strong, bursty voice; silent between words | The room as it is, with the hiss much lower |
+| Hear what is removed | not offered | what Voice Focus takes out | what Ambient takes out |
 
 ```mermaid
 flowchart LR
     CAM["Camera audio<br/>(Opus, 16 kHz)"] --> ORIG["Original<br/>unchanged"]
     CAM --> VF["Voice Focus<br/>150 Hz high-pass, +20 dB,<br/>DeepFilterNet, compressor"]
-    CAM --> NAT["Natural<br/>noise profile + gentle Wiener gain<br/>+ cuts at the camera's own tones"]
+    CAM --> NAT["Ambient<br/>noise profile + gentle Wiener gain<br/>+ cuts at the camera's own tones"]
     CAM -. "copy of the audio" .-> LRN["Learner (separate thread)<br/>keeps only quiet, steady 10 s stretches<br/>fast / slow / historical averages"]
     LRN <--> PROF[("Fingerprint<br/>5.7 KB per camera<br/>saved atomically")]
     PROF -- "what to cut" --> NAT
     ORIG --> OUT["Browser, Frigate, Apple Home"]
     VF --> OUT
     NAT --> OUT
-    NAT -- "original minus Natural" --> RN["Hear what is removed:<br/>only the camera's noise"]
+    NAT -- "original minus Ambient" --> RN["Hear what is removed:<br/>only the camera's noise"]
     VF -- "original minus Voice Focus" --> RV["Hear what is removed:<br/>everything but voice"]
 ```
 
@@ -73,7 +78,7 @@ follow it. `<id>.status.json` (every 5 s) is what the page shows. `<id>.cmd` tak
 
 ## Rolling back
 
-Keep the 0.1.31 image and take Natural out: restore the saved `go2rtc.yaml` (or run `natural-disable`), then recreate `local`. Do not go back to the 0.1.30 image on a host where another program publishes the engine's RTSP port on the LAN address: that image will not start its engine there.
+Keep the 0.1.31 image and take Ambient out: restore the saved `go2rtc.yaml` (or run `natural-disable`), then recreate `local`. Do not go back to the 0.1.30 image on a host where another program publishes the engine's RTSP port on the LAN address: that image will not start its engine there.
 
 ## Footprint (measured)
 
@@ -99,7 +104,7 @@ netatmo-local natural-disable                                     # take them ou
 camera learns without a viewer. The original, `_local` and `_enhanced` streams and every recording path are
 untouched. `--tz` is written to `natural/timezone` because the container runs in UTC.
 
-The page has an audio selector (Original, Natural, Voice Focus), an A/B toggle, a "Hear what is removed"
+The page has an audio selector (Original, Ambient, Voice Focus), an A/B toggle, a "Hear what is removed"
 option, and a learning panel with samples used, accepted and rejected epochs, confidence history, estimated
 cut by band (an estimate, not measured accuracy), tones, modulation, latency, CPU and overruns, with
 `Restore previous` and `Reset` (each asks twice).
@@ -118,5 +123,21 @@ test hooks (simulated clock, learner run in step) and prints tables only.
 ## Monitoring
 
 `scripts/natural/welcome-natural-report` keeps aggregate statistics only (the engine's status values and
-level percentiles of the original and Natural audio). `snapshot` runs every 30 minutes, `morning` at 06:30 UTC
+level percentiles of the original and Ambient audio). `snapshot` runs every 30 minutes, `morning` at 06:30 UTC
 compares with the baseline and writes `/var/lib/welcome-natural/latest.md`. Units are in `scripts/natural/`.
+
+## Trying it from this branch
+
+Until the branch is merged and an image is published, the Ambient plugin and the updated controller are built
+from source and packaged on top of the released image:
+
+```sh
+scripts/build-natural.sh libnatural.so        # refuses a plugin that needs a newer glibc than 2.34
+cargo build --release
+scripts/package-natural.sh ghcr.io/vpsh-code/welcome-local:0.1.30-preview <your-tag> target/release/netatmo-local libnatural.so
+```
+
+`package-natural.sh` loads both plugins inside the finished image and removes the tag if either fails. Point the
+install at the new tag with `WELCOME_IMAGE=<your-tag>`, then `./welcome.sh --ambient on`. The 0.1.30 image alone
+cannot start its engine while another service publishes port 8554 on the same host (the 0.1.31 controller
+fixes that), so do not use it as the base for a Frigate host.

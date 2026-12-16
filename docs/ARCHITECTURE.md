@@ -17,6 +17,9 @@ Physical Netatmo camera
   -> enhanced stream
   -> browser, RTSP consumers or virtual Apple Home camera
 
+The three audio versions (Original, Ambient, Voice Focus) and how each is made are drawn in
+[Audio architecture](AUDIO-ARCHITECTURE.md).
+
 ## Onboarding
 
 Ethernet:

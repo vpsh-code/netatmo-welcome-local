@@ -670,13 +670,15 @@ fn enhanced(name: &str) -> String {
 fn aac(name: &str) -> String {
     format!("ffmpeg:{name}_enhanced#audio=aac")
 }
-/// The Natural camera self-noise engine (Linux container path; see docs/NATURAL-ENGINE.md).
+/// The Natural camera self-noise engine (Linux container path; see docs/AMBIENT-ENGINE.md).
 pub const NATURAL_PLUGIN_PATH: &str = "/opt/netatmo-welcome-local/libnatural.so";
 const NATURAL_SUFFIX: &str = "_natural";
 const NATURAL_REMOVED_SUFFIX: &str = "_natural_removed";
 /// The camera through the same path as Natural but unprocessed (same delay, codec and gain), for fair A/B.
 const NATURAL_ORIGINAL_SUFFIX: &str = "_natural_original";
 /// What Voice Focus (DeepFilterNet) takes out: the camera minus its output, made by `dfn_removed_mono`.
+/// What `natural-enable` keeps connected on a Voice Focus stream (the engine's own default query).
+const ENHANCED_PRELOAD: &str = "video&audio=aac&audio";
 const ENHANCED_REMOVED_SUFFIX: &str = "_enhanced_removed";
 /// DeepFilterNet's own latency in the Voice Focus chain at 48 kHz, found by scanning for the alignment that
 /// leaves the least of a voice in the difference (958 to 959 samples; 940 or 980 are clearly worse).
@@ -744,9 +746,13 @@ pub fn natural_enable(path: &Path, tz: Option<&str>) -> Result<usize> {
             cams.push((n.to_owned(), natural_camera_id(n, src)));
         }
     }
+    let mut has_enhanced = Vec::new();
     {
         let streams = get_map_mut(&mut cfg, "streams")?;
         for (n, id) in &cams {
+            if streams.contains_key(key(&format!("{n}_enhanced"))) {
+                has_enhanced.push(n.clone());
+            }
             streams.insert(
                 key(&format!("{n}{NATURAL_SUFFIX}")),
                 Value::Sequence(vec![
@@ -787,6 +793,13 @@ pub fn natural_enable(path: &Path, tz: Option<&str>) -> Result<usize> {
         for (n, _) in &cams {
             pre.insert(key(&format!("{n}{NATURAL_SUFFIX}")), key("audio"));
         }
+        // Keep each Voice Focus stream running with its AAC leg, so a viewer who connects (iPhone and iPad
+        // can only play the AAC) never waits for the converter to start and gets a player without sound.
+        for (n, _) in &cams {
+            if has_enhanced.contains(n) {
+                pre.insert(key(&format!("{n}_enhanced")), key(ENHANCED_PRELOAD));
+            }
+        }
     }
     if let Some(dir) = path.parent() {
         let nd = dir.join("natural");
@@ -822,6 +835,20 @@ pub fn natural_disable(path: &Path) -> Result<usize> {
                 m.remove(&k);
                 count += 1;
             }
+        }
+    }
+    // The Voice Focus preload that `natural_enable` adds is ours only while it has exactly our value.
+    if let Some(m) = cfg.get_mut("preload").and_then(Value::as_mapping_mut) {
+        let ours: Vec<Value> = m
+            .iter()
+            .filter(|(k, v)| {
+                k.as_str().is_some_and(|s| s.ends_with("_enhanced")) && v.as_str() == Some(ENHANCED_PRELOAD)
+            })
+            .map(|(k, _)| k.clone())
+            .collect();
+        for k in ours {
+            m.remove(&k);
+            count += 1;
         }
     }
     if cfg.get("preload").and_then(Value::as_mapping).is_some_and(|m| m.is_empty())
@@ -1991,8 +2018,11 @@ mod tests {
         assert!(streams.get(key("odd_enhanced_removed")).is_none(), "only where Voice Focus exists");
         assert!(streams.get(key("door_natural_original")).unwrap()[0].as_str().unwrap().contains("|2|30|12"));
         assert_eq!(v["preload"]["door_natural"].as_str(), Some("audio"));
+        // Voice Focus stays connected with its AAC leg, only where it exists.
+        assert_eq!(v["preload"]["door_enhanced"].as_str(), Some(ENHANCED_PRELOAD));
+        assert!(v["preload"].get("odd_enhanced").is_none());
         assert!(fs::read_to_string(dir.join("natural/timezone")).unwrap().starts_with("CET-1CEST"));
-        assert_eq!(natural_disable(&path).unwrap(), 9);
+        assert_eq!(natural_disable(&path).unwrap(), 10);
         let (_, v) = load(&path).unwrap();
         assert!(v.get("preload").is_none());
         let streams = get_map(&v, "streams").unwrap();

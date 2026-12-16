@@ -342,4 +342,5 @@ case "$os" in
   Darwin) open "$link" >/dev/null 2>&1 || say "Open http://127.0.0.1:1987/ in your browser." ;;
   *) xdg-open "$link" >/dev/null 2>&1 || say "Open http://127.0.0.1:1987/ in your browser." ;;
 esac
-say "Welcome is running. Run ./stop.sh to stop it."
+say "Welcome is running. The private link to the page is not printed here; to get it any time, even after clearing the screen: ./welcome.sh --url"
+say "Stop it with ./stop.sh."

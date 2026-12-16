@@ -1,4 +1,4 @@
-# Natural engine: validation record
+# Ambient engine: validation record
 
 Measured 2026-12-15 with `research/natural/validate.py` (training passes: 3, about 6 minutes of learning per
 fold; clean speech file from the research archive; the environmental sounds are synthetic, see
@@ -27,7 +27,7 @@ How to read it:
 | 0 | 0.0 | 5.9 | 0.0 | 6.9 |
 | -5 | -5.0 | 0.6 | -5.0 | 1.9 |
 
-Above 40 Hz at +20 dB Natural is 2.6 dB (entrance) and 1.5 dB (living room) below the unprocessed mixture
+Above 40 Hz at +20 dB Ambient is 2.6 dB (entrance) and 1.5 dB (living room) below the unprocessed mixture
 (25.9 -> 23.3, 23.7 -> 22.2): the cost of the 12 Hz high-pass's phase shift and of the Wiener gain, at a
 level where the camera noise hardly matters. It fails the "normal speech correlation of at least 0.999" target
 on the >40 Hz band (0.9977 and 0.9970).
@@ -220,6 +220,6 @@ Absolute power of the 24 Hz line in the 3 to 7.5 kHz envelope, output against or
 | Entrance | -10.4 dB | -14.4 dB | -15.7 dB |
 | Living Room | -14.2 dB | -19.6 dB | -19.8 dB |
 
-Speech SI-SDR changed by 0.2 dB or less. Live, 45 s of each camera's original and Natural stream at the same time:
+Speech SI-SDR changed by 0.2 dB or less. Live, 45 s of each camera's original and Ambient stream at the same time:
 the 24 Hz line is 20.9 dB (Entrance) and 20.2 dB (Living Room) below the original, the 3 to 7.5 kHz hiss 21.1 and
 18.3 dB below, 1 to 3 kHz 16.8 and 16.3 dB below. One 45 s sample each; the room was not silent.
