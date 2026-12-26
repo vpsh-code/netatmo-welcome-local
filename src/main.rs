@@ -109,6 +109,12 @@ enum Command {
     Repair { name: String },
     /// Update only unmodified legacy enhancement recipes; restart service afterwards.
     UpgradeBuffering,
+    /// Keep a camera's enhanced video and audio ready for Frigate. Restart after changes.
+    PreloadEnhanced {
+        name: String,
+        #[arg(long)]
+        off: bool,
+    },
     /// List configured cameras without displaying private pairing URLs.
     Status,
     /// Check config and whether the local engine API is reachable.
@@ -1631,6 +1637,81 @@ fn prepare_volume(dir: &Path) -> Result<()> {
     walk(dir)
 }
 
+// Keep the preview's fast-start behavior independent of any extra filters.
+const ENHANCED_PRELOAD: &str = "video&audio=aac&audio";
+
+fn preload_enhanced(path: &Path, name: &str, off: bool) -> Result<bool> {
+    check_name(name)?;
+    let (old, mut cfg) = load(path)?;
+    let stream = key(&format!("{name}_enhanced"));
+    if !off && !get_map(&cfg, "streams")?.contains_key(&stream) {
+        return Err(error("Camera has no enhanced stream"));
+    }
+    let root = cfg
+        .as_mapping_mut()
+        .ok_or_else(|| error("Invalid configuration"))?;
+    let table = key("preload");
+    if !root.contains_key(&table) {
+        if off {
+            return Ok(false);
+        }
+        root.insert(table.clone(), Value::Mapping(Mapping::new()));
+    }
+    let entries = root
+        .get_mut(&table)
+        .and_then(Value::as_mapping_mut)
+        .ok_or_else(|| error("Invalid preload section"))?;
+    match entries.get(&stream) {
+        Some(v) if v.as_str() != Some(ENHANCED_PRELOAD) => {
+            return Err(error("Custom preload preserved"));
+        }
+        Some(_) if off => {
+            entries.remove(&stream);
+            if entries.is_empty() {
+                root.remove(&table);
+            }
+        }
+        None if !off => {
+            entries.insert(stream, key(ENHANCED_PRELOAD));
+        }
+        _ => return Ok(false),
+    }
+    save(path, &old, &cfg)?;
+    Ok(true)
+}
+
+#[test]
+fn enhanced_preload_is_scoped_and_reversible() {
+    let dir = std::env::temp_dir().join(format!(
+        "welcome-preload-{}",
+        hex(&random_bytes::<8>().unwrap())
+    ));
+    initialise(&dir).unwrap();
+    let path = dir.join("go2rtc.yaml");
+    let (old, mut cfg) = load(&path).unwrap();
+    get_map_mut(&mut cfg, "streams")
+        .unwrap()
+        .insert(key("door_enhanced"), key("ffmpeg:door_local"));
+    save(&path, &old, &cfg).unwrap();
+    assert!(preload_enhanced(&path, "missing", false).is_err());
+    assert!(preload_enhanced(&path, "door", false).unwrap());
+    assert!(!preload_enhanced(&path, "door", false).unwrap());
+    assert_eq!(
+        load(&path).unwrap().1["preload"]["door_enhanced"],
+        ENHANCED_PRELOAD
+    );
+    assert!(preload_enhanced(&path, "door", true).unwrap());
+    assert_eq!(load(&path).unwrap().1, cfg);
+    let (old, mut cfg) = load(&path).unwrap();
+    cfg["preload"] = serde_yaml::from_str("door_enhanced: audio").unwrap();
+    save(&path, &old, &cfg).unwrap();
+    for off in [true, false] {
+        assert!(preload_enhanced(&path, "door", off).is_err());
+        assert_eq!(load(&path).unwrap().1, cfg);
+    }
+    fs::remove_dir_all(dir).unwrap();
+}
+
 fn run() -> Result<()> {
     let Cli { data_dir, command } = Cli::parse();
     if let Command::Container { mode } = &command {
@@ -1731,6 +1812,13 @@ fn run() -> Result<()> {
                 "Updated {} enhancement sources; restart service to apply.",
                 upgrade_buffering(&path)?
             );
+        }
+        Command::PreloadEnhanced { name, off } => {
+            if preload_enhanced(&path, &name, off)? {
+                println!("Enhanced preload updated. Restart Welcome Local to apply.");
+            } else {
+                println!("Enhanced preload unchanged.");
+            }
         }
         Command::Status => {
             let (_, v) = load(&path)?;
