@@ -651,7 +651,7 @@ impl NativeController {
         self.preflight()?;
         let (old, mut cfg) = self.config()?;
         let before = Ports::from_config(&cfg, false)?;
-        let after = before.allocate(&[])?;
+        let after = before.allocate(&[], false)?;
         if before != after {
             if !get_map(&cfg, "streams")?.is_empty() {
                 return Err(error(

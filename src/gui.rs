@@ -408,16 +408,22 @@ impl Ports {
     fn values(self) -> [u16; 4] {
         [self.api, self.rtsp, self.webrtc, self.srtp]
     }
-    fn allocate(self, reserved: &[u16]) -> Result<Self> {
+    fn allocate(self, reserved: &[u16], published_api: bool) -> Result<Self> {
         let mut used = reserved.to_vec();
         let mut chosen = [0; 4];
         // Reserve the currently configured ports of later roles as well, so a fallback
         // cannot steal a free preferred port from another role.
         for (i, p) in self.values().iter().copied().enumerate() {
-            let pick=std::iter::once(p).chain(20000..30000)
-                .find(|candidate| !used.contains(candidate) &&
-                    (*candidate==p || !self.values().contains(candidate)) && port_free(*candidate))
-                .ok_or_else(||error("No free connection ports found. Close an unused application and try again."))?;
+            // Frigate can publish the same RTSP port on another interface.
+            let loopback = i == 1 || (i == 0 && !published_api);
+            let pick = std::iter::once(p)
+                .chain(20000..30000)
+                .find(|candidate| {
+                    !used.contains(candidate)
+                        && (*candidate == p || !self.values().contains(candidate))
+                        && port_free(*candidate, loopback)
+                })
+                .ok_or_else(|| error("No free connection ports found. Close an unused application and try again."))?;
             chosen[i] = pick;
             used.push(pick);
         }
@@ -463,7 +469,7 @@ fn ipv6_probe<T>(result: io::Result<T>) -> bool {
         }
     }
 }
-fn port_free(p: u16) -> bool {
+fn port_free(p: u16, loopback: bool) -> bool {
     // BSD-derived systems (macOS) let a wildcard bind succeed beside a loopback listener, so
     // also see whether anything already answers on the loopback address.
     if std::net::TcpStream::connect_timeout(
@@ -473,6 +479,10 @@ fn port_free(p: u16) -> bool {
     .is_ok()
     {
         return false;
+    }
+    if loopback {
+        return TcpListener::bind(("127.0.0.1", p)).is_ok()
+            && UdpSocket::bind(("127.0.0.1", p)).is_ok();
     }
     // Each probe closes before the next, avoiding a dual-stack self-conflict.
     if TcpListener::bind(("0.0.0.0", p)).is_err() {
@@ -745,7 +755,7 @@ impl Controller {
         } else {
             vec![]
         };
-        let after = before.allocate(&reserved)?;
+        let after = before.allocate(&reserved, apple && p008_is_published(&cfg))?;
         if before == after {
             return Ok(());
         }
@@ -2142,6 +2152,22 @@ mod tests {
         assert!(!secure_eq("abc", "abd"));
         assert!(!secure_eq("abc", "ab"));
     }
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn frigate_on_another_address_can_share_the_rtsp_port() {
+        let other = TcpListener::bind(("127.0.0.2", 0)).unwrap();
+        let rtsp = other.local_addr().unwrap().port();
+        let ports = Ports {
+            api: 1984,
+            rtsp,
+            webrtc: 8555,
+            srtp: 8443,
+        };
+        assert_eq!(ports.allocate(&[], false).unwrap().rtsp, rtsp);
+        assert!(!port_free(rtsp, false));
+        let _local = TcpListener::bind(("127.0.0.1", rtsp)).unwrap();
+        assert_ne!(ports.allocate(&[], false).unwrap().rtsp, rtsp);
+    }
     #[test]
     fn occupied_ports_fall_back() {
         let tcp = TcpListener::bind(("127.0.0.1", 0)).unwrap();
@@ -2155,7 +2181,7 @@ mod tests {
             webrtc: 8555,
             srtp: 8443,
         };
-        let next = p.allocate(&[1987]).unwrap();
+        let next = p.allocate(&[1987], false).unwrap();
         assert!(!next.values().contains(&blocked));
         assert!(!next.values().contains(&blocked_udp));
         assert!(!next.values().contains(&1987));
@@ -2163,7 +2189,7 @@ mod tests {
         assert_eq!(Ports::from_config(&cfg, false).unwrap(), next);
         assert!(local_api(&cfg).unwrap().ends_with(&next.api.to_string()));
         assert!(local_rtsp(&cfg).unwrap().ends_with(&next.rtsp.to_string()));
-        assert_eq!(next.allocate(&[1987]).unwrap(), next);
+        assert_eq!(next.allocate(&[1987], false).unwrap(), next);
     }
     #[test]
     fn image_identity() {
