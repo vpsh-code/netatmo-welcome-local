@@ -17,7 +17,7 @@ support across every platform.
 | F010 | High-pass filter, limiter and compressor | Previously working |
 | F011 | Corrected Opus timestamp pacing | Regression tests passed |
 | F012 | Low-latency media pipeline | Previously working; baseline needs measurement |
-| F013 | RTSP integration with Frigate | Previously working |
+| F013 | [Frigate with DeepFilterNet](FRIGATE.md) | Split video and audio, enhanced preload, H.264/AAC recording and live Opus verified |
 | F040 | AAC and Opus on enhanced streams (sound in Frigate on iPhone and iPad) | Server-side codec probes and recordings on two cameras; playback on Apple devices pending |
 | F014 | Virtual Apple Home camera | Previously working |
 | F015 | Apple Home QR generation | `apple-home-qr` computes it offline from the saved setup. The page (Apple Home panel, Linux and Mac) and `./pair.sh --apple NAME` or `--apple all` (Docker) both prepare, start the service and show it. Verified end to end on Linux without an iPhone; physical iPhone and Mac checks pending |
@@ -141,4 +141,3 @@ inspection, Bluetooth helper and physical acceptance pending. USB unavailable.
 
 H.264 passthrough keeps queued access units independent. The snapshot
 encoder and enhanced stereo Opus output are covered by the Linux AV tests.
-| F041 | Ambient camera self-noise engine, learned per camera and kept across restarts, with an Original / Ambient / Voice Focus selector and a learning panel (off by default, beside the existing streams) | Two cameras live on the Frigate host since 2026-12-15; leave-one-recording-out validation in `docs/AMBIENT-VALIDATION.md`; overnight learning pending |

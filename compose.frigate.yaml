@@ -7,10 +7,13 @@
 # listens ONLY on the Docker bridge address (default 172.17.0.1), which only containers on this
 # machine can reach. Nothing is opened on your network.
 #
-# In Frigate use:  rtsp://<bridge address>:18554/<camera>_enhanced   (or _local for original audio)
+# Generate the separate video and audio sources with ./pair.sh --show.
 # If your Frigate is on a custom Docker network, set BRIDGE_IP to that network's gateway
 # (docker network inspect <network> -f '{{range .IPAM.Config}}{{.Gateway}}{{end}}').
 services:
+  local:
+    environment:
+      WELCOME_FRIGATE_PRELOAD: ${WELCOME_FRIGATE_PRELOAD:-1}
   frigate-bridge:
     image: alpine/socat:1.8.0.0
     network_mode: host

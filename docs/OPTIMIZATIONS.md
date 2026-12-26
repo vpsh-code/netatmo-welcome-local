@@ -319,4 +319,12 @@ The plugin is the one production ran until 2026-12-13 (9,269,456 bytes, SHA-256
 `178750d0969ad4c67ac833bd4711b67acc778811825aa4beff2d68183845e221`, built from `vendor-src/compact-audio`
 and `patches/deepfilternet`). On the live feed the living-room camera's 5.4 to 6.0 kHz band, which held a
 whine 60 to 90 dB above the rest with the camera-noise filter, is silent.
-| O006 | Ambient self-noise engine: one in-process plugin per stream | 64,360 B plugin; 94,432 B working set per camera; 0.46% audio plus 0.17% learner CPU live (0.35% offline, learner included); 16 ms latency. Measured 2026-12-15 on the Frigate CT (4 vCPU) and an AMD Ryzen 7 250. |
+
+## 2026-12-26 — DeepFilterNet with separate Frigate readers
+
+Two simultaneous raw RTSP to MSE comparisons matched 751 and 733 picture
+slices over 32 seconds. Median delay was 45 and 45 ms. A later 45-second
+check matched 1,060 and 1,040 slices, with medians of 59 and 68 ms and maxima
+of 153 and 168 ms. Both samples decoded without errors. These measurements
+exclude camera capture, network delivery to the player and display buffering.
+The encoder can run continuously when the Frigate overlay is active.

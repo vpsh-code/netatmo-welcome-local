@@ -9,6 +9,19 @@ use std::{
 const MARKER: &str = ".native-installation";
 const MARKER_CONTENT: &str = "welcome-local-native-v1\n";
 
+// Override only missing enhanced preloads for this process. Leave saved settings intact.
+fn frigate_preloads(cfg: &Value) -> Result<Option<String>> {
+    let mut add = serde_json::Map::new();
+    for stream in get_map(cfg, "streams")?.keys().filter_map(Value::as_str) {
+        if stream.strip_suffix("_enhanced").is_some_and(valid_name)
+            && cfg.get("preload").and_then(|v| v.get(stream)).is_none()
+        {
+            add.insert(stream.to_owned(), json!(ENHANCED_PRELOAD));
+        }
+    }
+    Ok((!add.is_empty()).then(|| json!({"preload":add}).to_string()))
+}
+
 /// Decode ~3 s of one stream kind ("v" or "a") with ffmpeg and report what was observed.
 fn probe_media(url: &str, kind: &str) -> Option<Json> {
     let map = if kind == "v" { "0:v:0" } else { "0:a:0" };
@@ -651,7 +664,7 @@ impl NativeController {
         self.preflight()?;
         let (old, mut cfg) = self.config()?;
         let before = Ports::from_config(&cfg, false)?;
-        let after = before.allocate(&[])?;
+        let after = before.allocate(&[], false)?;
         if before != after {
             if !get_map(&cfg, "streams")?.is_empty() {
                 return Err(error(
@@ -663,9 +676,13 @@ impl NativeController {
         }
         let mut cmd = Process::new(self.bin.join("go2rtc"));
         self.ffmpeg_env(&mut cmd)?;
+        cmd.arg("-config").arg(self.path());
+        if std::env::var("WELCOME_FRIGATE_PRELOAD").as_deref() == Ok("1")
+            && let Some(extra) = frigate_preloads(&cfg)?
+        {
+            cmd.arg("-config").arg(extra);
+        }
         let child = cmd
-            .arg("-config")
-            .arg(self.path())
             .current_dir(&self.dir)
             .stdin(Stdio::null())
             .stdout(Stdio::null())
@@ -1167,7 +1184,7 @@ impl NativeController {
         let cameras: Vec<Json> = m.keys().filter_map(|k| {
             let n = k.as_str()?.strip_suffix("_local")?;
             if !valid_name(n) { return None; }
-            Some(json!({"name":n,"enhanced":m.contains_key(key(&format!("{n}_enhanced"))),"natural":m.contains_key(key(&format!("{n}_natural"))),"enhanced_removed":m.contains_key(key(&format!("{n}_enhanced_removed"))),"imported":m.get(key(&format!("{n}_local"))).and_then(Value::as_str).is_some_and(|s|s.starts_with("rtsp://"))}))
+            Some(json!({"name":n,"enhanced":m.contains_key(key(&format!("{n}_enhanced"))),"imported":m.get(key(&format!("{n}_local"))).and_then(Value::as_str).is_some_and(|s|s.starts_with("rtsp://"))}))
         }).collect();
         Ok(json!(cameras))
     }
@@ -1461,14 +1478,6 @@ impl NativeController {
                     return Err(error(message));
                 }
                 Ok(result)
-            }
-            "/api/natural" => {
-                let cams = super::natural_cameras_in(&self.config()?.1)?;
-                Ok(super::natural_state_in(&self.dir, &cams))
-            }
-            "/api/natural/command" => {
-                let cams = super::natural_cameras_in(&self.config()?.1)?;
-                super::natural_command_in(&self.dir, &cams, body)
             }
             "/api/remove" => self.remove_camera(body),
             "/api/reach" => self.reach(body),
@@ -1782,6 +1791,17 @@ pub fn run_native(no_browser: bool, data: &Path) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn frigate_preloads_only_missing_enhanced_streams() {
+        let mut cfg: Value = serde_yaml::from_str("streams: {door_local: raw, door_enhanced: filtered, room_enhanced: filtered}\npreload: {room_enhanced: audio}").unwrap();
+        let extra: Json = serde_json::from_str(&frigate_preloads(&cfg).unwrap().unwrap()).unwrap();
+        assert_eq!(
+            extra,
+            json!({"preload":{"door_enhanced":"video&audio=aac&audio"}})
+        );
+        cfg["preload"]["door_enhanced"] = key("audio");
+        assert!(frigate_preloads(&cfg).unwrap().is_none());
+    }
     #[test]
     fn native_recipe_has_no_system_install_path() {
         let recipe = native_enhanced("test", Path::new("/example/bin")).unwrap();

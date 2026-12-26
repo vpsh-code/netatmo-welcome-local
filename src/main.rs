@@ -109,14 +109,12 @@ enum Command {
     Repair { name: String },
     /// Update only unmodified legacy enhancement recipes; restart service afterwards.
     UpgradeBuffering,
-    /// Add the Natural self-noise evaluation streams beside the existing ones; restart afterwards.
-    NaturalEnable {
-        /// POSIX timezone for the 01:00-04:00 night window, e.g. CET-1CEST,M3.5.0,M10.5.0/3
+    /// Keep a camera's enhanced video and audio ready for Frigate. Restart after changes.
+    PreloadEnhanced {
+        name: String,
         #[arg(long)]
-        tz: Option<String>,
+        off: bool,
     },
-    /// Remove the Natural evaluation streams (learned fingerprints are kept); restart afterwards.
-    NaturalDisable,
     /// List configured cameras without displaying private pairing URLs.
     Status,
     /// Check config and whether the local engine API is reachable.
@@ -669,197 +667,6 @@ fn enhanced(name: &str) -> String {
 /// Frigate cannot use Opus; WebRTC and Apple Home need it.
 fn aac(name: &str) -> String {
     format!("ffmpeg:{name}_enhanced#audio=aac")
-}
-/// The Natural camera self-noise engine (Linux container path; see docs/AMBIENT-ENGINE.md).
-pub const NATURAL_PLUGIN_PATH: &str = "/opt/netatmo-welcome-local/libnatural.so";
-const NATURAL_SUFFIX: &str = "_natural";
-const NATURAL_REMOVED_SUFFIX: &str = "_natural_removed";
-/// The camera through the same path as Natural but unprocessed (same delay, codec and gain), for fair A/B.
-const NATURAL_ORIGINAL_SUFFIX: &str = "_natural_original";
-/// What Voice Focus (DeepFilterNet) takes out: the camera minus its output, made by `dfn_removed_mono`.
-/// What `natural-enable` keeps connected on a Voice Focus stream (the engine's own default query).
-const ENHANCED_PRELOAD: &str = "video&audio=aac&audio";
-const ENHANCED_REMOVED_SUFFIX: &str = "_enhanced_removed";
-/// DeepFilterNet's own latency in the Voice Focus chain at 48 kHz, found by scanning for the alignment that
-/// leaves the least of a voice in the difference (958 to 959 samples; 940 or 980 are clearly worse).
-const DFN_ALIGN_SAMPLES: u32 = 959;
-/// A stable 24-bit camera identity: the low three bytes of the HomeKit device id (a MAC address)
-/// when the source carries one, otherwise a hash of the stream name. Never an IP address.
-/// The id the plugin will really see. A LADSPA control is a 32-bit float and the plugin rounds it with
-/// `+ 0.5`; from 2^23 up a float cannot hold the half, so an odd id comes back one higher. Making the id
-/// even there keeps the recipe, the plugin's file names and the page in agreement.
-pub fn natural_camera_id(name: &str, source: &str) -> u32 {
-    let id = natural_camera_id_raw(name, source);
-    if id >= 1 << 23 && id & 1 == 1 { id + 1 } else { id }
-}
-fn natural_camera_id_raw(name: &str, source: &str) -> u32 {
-    let hex: String = source
-        .split("device_id=")
-        .nth(1)
-        .and_then(|s| s.split(['&', ' ']).next())
-        .unwrap_or("")
-        .chars()
-        .filter(char::is_ascii_hexdigit)
-        .collect();
-    if hex.len() >= 6
-        && let Ok(v) = u32::from_str_radix(&hex[hex.len() - 6..], 16)
-        && v != 0
-    {
-        return v;
-    }
-    let mut h: u32 = 0x811c9dc5;
-    for b in name.bytes() {
-        h = (h ^ u32::from(b)).wrapping_mul(0x0100_0193);
-    }
-    (h & 0x00ff_ffff) | 1
-}
-/// Natural audio at the camera's own level: 16 kHz in, no gain, no compressor, no high-pass beyond
-/// the plugin's own subsonic filter. Controls: camera id, mode (0 natural, 1 removed noise), maximum
-/// attenuation (dB), subsonic cutoff (Hz).
-fn natural_recipe(name: &str, id: u32, mode: u8) -> String {
-    format!(
-        "ffmpeg:{name}_local#video=copy#audio=opus#raw=-af aresample=16000,aformat=channel_layouts=mono,ladspa=file={NATURAL_PLUGIN_PATH}:plugin=natural_mono:controls={id}|{mode}|30|12,aresample=48000 -ar 48000 -ac 2 -max_interleave_delta 100000 -flush_packets 1 -muxdelay 0"
-    )
-}
-fn enhanced_removed_recipe(name: &str) -> String {
-    format!(
-        "ffmpeg:{name}_local#video=copy#audio=opus#raw=-af aresample=48000,aformat=channel_layouts=mono,ladspa=file={NATURAL_PLUGIN_PATH}:plugin=dfn_removed_mono:controls=20|150|{DFN_ALIGN_SAMPLES} -ar 48000 -ac 2 -max_interleave_delta 100000 -flush_packets 1 -muxdelay 0"
-    )
-}
-fn local_source(v: &Value) -> Option<&str> {
-    match v {
-        Value::Sequence(seq) => seq.first().and_then(Value::as_str),
-        other => other.as_str(),
-    }
-}
-/// Add the evaluation streams `<name>_natural` (with AAC beside Opus), the diagnostic
-/// `<name>_natural_removed` and the unprocessed `<name>_natural_original` (both with AAC, so a page can play them), and keep each `_natural` stream connected so it learns without a
-/// viewer. Existing streams are never touched. Restart the service to apply.
-pub fn natural_enable(path: &Path, tz: Option<&str>) -> Result<usize> {
-    let (old, mut cfg) = load(path)?;
-    let mut cams = Vec::new();
-    for (k, v) in get_map(&cfg, "streams")? {
-        if let Some(n) = k.as_str().and_then(|s| s.strip_suffix("_local"))
-            && valid_name(n)
-            && let Some(src) = local_source(v)
-        {
-            cams.push((n.to_owned(), natural_camera_id(n, src)));
-        }
-    }
-    let mut has_enhanced = Vec::new();
-    {
-        let streams = get_map_mut(&mut cfg, "streams")?;
-        for (n, id) in &cams {
-            if streams.contains_key(key(&format!("{n}_enhanced"))) {
-                has_enhanced.push(n.clone());
-            }
-            streams.insert(
-                key(&format!("{n}{NATURAL_SUFFIX}")),
-                Value::Sequence(vec![
-                    key(&natural_recipe(n, *id, 0)),
-                    key(&format!("ffmpeg:{n}{NATURAL_SUFFIX}#audio=aac")),
-                ]),
-            );
-            streams.insert(
-                key(&format!("{n}{NATURAL_REMOVED_SUFFIX}")),
-                Value::Sequence(vec![
-                    key(&natural_recipe(n, *id, 1)),
-                    key(&format!("ffmpeg:{n}{NATURAL_REMOVED_SUFFIX}#audio=aac")),
-                ]),
-            );
-            if streams.contains_key(key(&format!("{n}_enhanced"))) {
-                streams.insert(
-                    key(&format!("{n}{ENHANCED_REMOVED_SUFFIX}")),
-                    Value::Sequence(vec![
-                        key(&enhanced_removed_recipe(n)),
-                        key(&format!("ffmpeg:{n}{ENHANCED_REMOVED_SUFFIX}#audio=aac")),
-                    ]),
-                );
-            }
-            streams.insert(
-                key(&format!("{n}{NATURAL_ORIGINAL_SUFFIX}")),
-                Value::Sequence(vec![
-                    key(&natural_recipe(n, *id, 2)),
-                    key(&format!("ffmpeg:{n}{NATURAL_ORIGINAL_SUFFIX}#audio=aac")),
-                ]),
-            );
-        }
-    }
-    let root = cfg.as_mapping_mut().ok_or_else(|| error("Invalid configuration"))?;
-    if !root.get(key("preload")).is_some_and(Value::is_mapping) {
-        root.insert(key("preload"), Value::Mapping(Mapping::new()));
-    }
-    if let Some(pre) = root.get_mut(key("preload")).and_then(Value::as_mapping_mut) {
-        for (n, _) in &cams {
-            pre.insert(key(&format!("{n}{NATURAL_SUFFIX}")), key("audio"));
-        }
-        // Keep each Voice Focus stream running with its AAC leg, so a viewer who connects (iPhone and iPad
-        // can only play the AAC) never waits for the converter to start and gets a player without sound.
-        for (n, _) in &cams {
-            if has_enhanced.contains(n) {
-                pre.insert(key(&format!("{n}_enhanced")), key(ENHANCED_PRELOAD));
-            }
-        }
-    }
-    if let Some(dir) = path.parent() {
-        let nd = dir.join("natural");
-        fs::create_dir_all(&nd)?;
-        fs::set_permissions(&nd, fs::Permissions::from_mode(0o700))?;
-        if let Some(tz) = tz {
-            fs::write(nd.join("timezone"), format!("{tz}\n"))?;
-        }
-    }
-    save(path, &old, &cfg)?;
-    Ok(cams.len())
-}
-/// Remove everything `natural_enable` added. Learned fingerprints stay on disk.
-pub fn natural_disable(path: &Path) -> Result<usize> {
-    let (old, mut cfg) = load(path)?;
-    let mut count = 0;
-    for table in ["streams", "preload"] {
-        if let Some(m) = cfg.get_mut(table).and_then(Value::as_mapping_mut) {
-            let drop: Vec<Value> = m
-                .keys()
-                .filter(|k| {
-                    k.as_str()
-                        .is_some_and(|s| {
-                        s.ends_with(NATURAL_SUFFIX)
-                            || s.ends_with(NATURAL_REMOVED_SUFFIX)
-                            || s.ends_with(NATURAL_ORIGINAL_SUFFIX)
-                            || s.ends_with(ENHANCED_REMOVED_SUFFIX)
-                    })
-                })
-                .cloned()
-                .collect();
-            for k in drop {
-                m.remove(&k);
-                count += 1;
-            }
-        }
-    }
-    // The Voice Focus preload that `natural_enable` adds is ours only while it has exactly our value.
-    if let Some(m) = cfg.get_mut("preload").and_then(Value::as_mapping_mut) {
-        let ours: Vec<Value> = m
-            .iter()
-            .filter(|(k, v)| {
-                k.as_str().is_some_and(|s| s.ends_with("_enhanced")) && v.as_str() == Some(ENHANCED_PRELOAD)
-            })
-            .map(|(k, _)| k.clone())
-            .collect();
-        for k in ours {
-            m.remove(&k);
-            count += 1;
-        }
-    }
-    if cfg.get("preload").and_then(Value::as_mapping).is_some_and(|m| m.is_empty())
-        && let Some(root) = cfg.as_mapping_mut()
-    {
-        root.remove(key("preload"));
-    }
-    if count > 0 {
-        save(path, &old, &cfg)?;
-    }
-    Ok(count)
 }
 /// What a plain RTSP address hands out: AAC first, then any other track (Opus).
 const RTSP_QUERY: &str = "video&audio=aac&audio";
@@ -1830,6 +1637,81 @@ fn prepare_volume(dir: &Path) -> Result<()> {
     walk(dir)
 }
 
+// Keep the preview's fast-start behavior independent of any extra filters.
+const ENHANCED_PRELOAD: &str = "video&audio=aac&audio";
+
+fn preload_enhanced(path: &Path, name: &str, off: bool) -> Result<bool> {
+    check_name(name)?;
+    let (old, mut cfg) = load(path)?;
+    let stream = key(&format!("{name}_enhanced"));
+    if !off && !get_map(&cfg, "streams")?.contains_key(&stream) {
+        return Err(error("Camera has no enhanced stream"));
+    }
+    let root = cfg
+        .as_mapping_mut()
+        .ok_or_else(|| error("Invalid configuration"))?;
+    let table = key("preload");
+    if !root.contains_key(&table) {
+        if off {
+            return Ok(false);
+        }
+        root.insert(table.clone(), Value::Mapping(Mapping::new()));
+    }
+    let entries = root
+        .get_mut(&table)
+        .and_then(Value::as_mapping_mut)
+        .ok_or_else(|| error("Invalid preload section"))?;
+    match entries.get(&stream) {
+        Some(v) if v.as_str() != Some(ENHANCED_PRELOAD) => {
+            return Err(error("Custom preload preserved"));
+        }
+        Some(_) if off => {
+            entries.remove(&stream);
+            if entries.is_empty() {
+                root.remove(&table);
+            }
+        }
+        None if !off => {
+            entries.insert(stream, key(ENHANCED_PRELOAD));
+        }
+        _ => return Ok(false),
+    }
+    save(path, &old, &cfg)?;
+    Ok(true)
+}
+
+#[test]
+fn enhanced_preload_is_scoped_and_reversible() {
+    let dir = std::env::temp_dir().join(format!(
+        "welcome-preload-{}",
+        hex(&random_bytes::<8>().unwrap())
+    ));
+    initialise(&dir).unwrap();
+    let path = dir.join("go2rtc.yaml");
+    let (old, mut cfg) = load(&path).unwrap();
+    get_map_mut(&mut cfg, "streams")
+        .unwrap()
+        .insert(key("door_enhanced"), key("ffmpeg:door_local"));
+    save(&path, &old, &cfg).unwrap();
+    assert!(preload_enhanced(&path, "missing", false).is_err());
+    assert!(preload_enhanced(&path, "door", false).unwrap());
+    assert!(!preload_enhanced(&path, "door", false).unwrap());
+    assert_eq!(
+        load(&path).unwrap().1["preload"]["door_enhanced"],
+        ENHANCED_PRELOAD
+    );
+    assert!(preload_enhanced(&path, "door", true).unwrap());
+    assert_eq!(load(&path).unwrap().1, cfg);
+    let (old, mut cfg) = load(&path).unwrap();
+    cfg["preload"] = serde_yaml::from_str("door_enhanced: audio").unwrap();
+    save(&path, &old, &cfg).unwrap();
+    for off in [true, false] {
+        assert!(preload_enhanced(&path, "door", off).is_err());
+        assert_eq!(load(&path).unwrap().1, cfg);
+    }
+    fs::remove_dir_all(dir).unwrap();
+}
+
 fn run() -> Result<()> {
     let Cli { data_dir, command } = Cli::parse();
     if let Command::Container { mode } = &command {
@@ -1931,17 +1813,12 @@ fn run() -> Result<()> {
                 upgrade_buffering(&path)?
             );
         }
-        Command::NaturalEnable { tz } => {
-            println!(
-                "Natural streams ready for {} cameras; restart service to apply.",
-                natural_enable(&path, tz.as_deref())?
-            );
-        }
-        Command::NaturalDisable => {
-            println!(
-                "Removed {} Natural entries; restart service to apply.",
-                natural_disable(&path)?
-            );
+        Command::PreloadEnhanced { name, off } => {
+            if preload_enhanced(&path, &name, off)? {
+                println!("Enhanced preload updated. Restart Welcome Local to apply.");
+            } else {
+                println!("Enhanced preload unchanged.");
+            }
         }
         Command::Status => {
             let (_, v) = load(&path)?;
@@ -1980,56 +1857,6 @@ fn main() -> ExitCode {
 #[cfg(test)]
 mod tests {
     use super::*;
-    #[test]
-    fn natural_streams_are_added_beside_and_removed_cleanly() {
-        let dir = std::env::temp_dir().join(format!("natural-test-{}", std::process::id()));
-        fs::create_dir_all(&dir).unwrap();
-        let path = dir.join("go2rtc.yaml");
-        let local = "homekit://192.0.2.9:5001?device_id=02:00:5E:12:34:56&device_public=aa";
-        let doc = format!(
-            "api:\n  listen: \"127.0.0.1:1984\"\nstreams:\n  door_local: {local}\n  door_enhanced: ffmpeg:door_local\n  odd_local: rtsp://x/y\n"
-        );
-        fs::write(&path, &doc).unwrap();
-        fs::set_permissions(&path, fs::Permissions::from_mode(0o600)).unwrap();
-        fs::set_permissions(&dir, fs::Permissions::from_mode(0o700)).unwrap();
-        assert_eq!(natural_camera_id("door", local), 0x123456);
-        // Above 2^23 an odd id would be rounded up by the plugin's float handling; it is made even up front.
-        for id in [0xF7_75FDu32, 0xBD_8CFE, 0x80_0001, 0x7F_FFFF, 0xFF_FFFF] {
-            let source = format!("homekit://192.0.2.9:5001?device_id=02:00:5E:{:02X}:{:02X}:{:02X}", id >> 16, (id >> 8) & 255, id & 255);
-            let seen = natural_camera_id("x", &source);
-            assert_eq!(((seen as f32) + 0.5) as u32, seen, "{id:06x}");
-        }
-        assert_eq!(natural_enable(&path, Some("CET-1CEST,M3.5.0,M10.5.0/3")).unwrap(), 2);
-        assert_eq!(natural_enable(&path, None).unwrap(), 2); // repeatable
-        let (_, v) = load(&path).unwrap();
-        let streams = get_map(&v, "streams").unwrap();
-        assert_eq!(streams.get(key("door_enhanced")).and_then(Value::as_str), Some("ffmpeg:door_local"));
-        let rec = streams.get(key("door_natural")).unwrap()[0].as_str().unwrap().to_owned();
-        assert!(rec.contains("plugin=natural_mono:controls=1193046|0|30|12"), "{rec}");
-        assert!(!rec.contains("volume") && !rec.contains("highpass") && !rec.contains("acompressor"));
-        assert!(streams.get(key("door_natural_removed")).unwrap()[0].as_str().unwrap().contains("|1|30|12"));
-        // The page plays these over MP4, which needs AAC; the original is the same path with the filter bypassed.
-        for suffix in ["natural", "natural_removed", "natural_original"] {
-            let entry = streams.get(key(&format!("door_{suffix}"))).unwrap();
-            assert!(entry.as_sequence().unwrap().iter().any(|e| e.as_str() == Some(&format!("ffmpeg:door_{suffix}#audio=aac"))));
-        }
-        let vf = streams.get(key("door_enhanced_removed")).unwrap()[0].as_str().unwrap().to_owned();
-        assert!(vf.contains("plugin=dfn_removed_mono:controls=20|150|959"), "{vf}");
-        assert!(streams.get(key("odd_enhanced_removed")).is_none(), "only where Voice Focus exists");
-        assert!(streams.get(key("door_natural_original")).unwrap()[0].as_str().unwrap().contains("|2|30|12"));
-        assert_eq!(v["preload"]["door_natural"].as_str(), Some("audio"));
-        // Voice Focus stays connected with its AAC leg, only where it exists.
-        assert_eq!(v["preload"]["door_enhanced"].as_str(), Some(ENHANCED_PRELOAD));
-        assert!(v["preload"].get("odd_enhanced").is_none());
-        assert!(fs::read_to_string(dir.join("natural/timezone")).unwrap().starts_with("CET-1CEST"));
-        assert_eq!(natural_disable(&path).unwrap(), 10);
-        let (_, v) = load(&path).unwrap();
-        assert!(v.get("preload").is_none());
-        let streams = get_map(&v, "streams").unwrap();
-        assert_eq!(streams.len(), 3);
-        assert!(streams.contains_key(key("door_enhanced")));
-        fs::remove_dir_all(&dir).unwrap();
-    }
     #[test]
     fn names() {
         assert!(valid_name("front_door2"));

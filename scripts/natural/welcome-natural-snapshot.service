@@ -1,6 +1,0 @@
-[Unit]
-Description=Natural engine aggregate snapshot
-After=docker.service
-[Service]
-Type=oneshot
-ExecStart=/usr/local/sbin/welcome-natural-report snapshot
