@@ -304,3 +304,9 @@ The custom camera-noise filter in `audio/` kept those sounds but missed one came
 Only the enhanced streams offer AAC. `_local` carries the camera's Opus, which the Frigate live view
 on iPhone and iPad cannot play. Use the enhanced stream there, or add an `#audio=aac` FFmpeg source
 in Frigate.
+
+## Frigate startup and latency
+
+Older generated examples may omit the split sources. Upgrading the binary
+does not edit Frigate's saved configuration. Repeat the [setup checks](FRIGATE.md)
+after an upgrade. DeepFilterNet favors speech and can attenuate other sounds.

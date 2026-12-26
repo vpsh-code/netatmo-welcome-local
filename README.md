@@ -21,7 +21,7 @@ The camera already speaks a local protocol (HomeKit). Welcome Local uses it. **N
 ![A short path from camera to screen, and audio before and after noise removal](docs/images/benefits.svg)
 
 - ⚡ **Near real-time.** Video comes straight from the camera and is not re-encoded. A network cable works best; Wi-Fi can occasionally stutter. <sub>Judged by eye; delay is not yet measured.</sub>
-- 🔊 **Camera noise, removed.** [DeepFilterNet](https://github.com/Rikorose/DeepFilterNet), a neural noise remover, takes out the Netatmo Welcome's own hiss, hum and whine, whichever unit you have, and quiet sounds are boosted. It is made for voices, so other sounds such as a cricket or breaking glass are turned down too; **Original** is one click away. Sound works on iPhone, iPad, WebRTC and Apple Home. [Details](docs/CAMERA-NOISE-FILTER.md).
+- 🔊 **Camera noise, removed.** [DeepFilterNet](https://github.com/Rikorose/DeepFilterNet), a neural noise remover, takes out the Netatmo Welcome's own hiss, hum and whine, whichever unit you have, and quiet sounds are boosted. It is made for voices, so other sounds such as a cricket or breaking glass are turned down too; **Original** is one click away. Sound works on iPhone, iPad, WebRTC and Apple Home. [Frigate setup](docs/FRIGATE.md).
 - 🪶 **Light.** About 20 MB to download (Linux), 17 MB on a Mac. On a 2016 desktop CPU (i5-6500T) the noise removal used about 12% of one core per camera, and the AAC track for iPhone and iPad 2 to 3%.
 - 🔌 **Fits your setup.** Feeds [Frigate](#-use-it-with-frigate) and, experimentally, [Apple Home](#-add-a-camera-to-apple-home).
 
@@ -88,12 +88,12 @@ On the same machine, with Frigate in Docker:
 
 ```sh
 git clone https://github.com/vpsh-code/netatmo-welcome-local && cd netatmo-welcome-local
-echo BRIDGE_IP=172.17.0.1 > .env      # your Frigate network's gateway
+# Set BRIDGE_IP in .env to the Frigate Docker gateway. Keep other settings.
 docker compose -f compose.yaml -f compose.frigate.yaml up -d
 ./pair.sh --name door                 # prints the Frigate lines
 ```
 
-Paste what it prints into Frigate's `config.yml` and restart Frigate. 🔊 The enhanced stream offers both AAC (for iPhone and iPad) and Opus (for WebRTC and Apple Home). 🔒 A small forwarder listens **only** on the Docker bridge, so nothing is opened on your network. On a desktop, the page's **Frigate** panel shows the same lines with a Copy button. 🔁 Lost them? `./pair.sh --show`.
+With a build from this source, **DeepFilterNet** is the default for enhanced cameras. The Frigate overlay keeps the audio ready. The terminal and Frigate panel generate separate video and audio sources under one stream name. Merge those entries into the existing configuration. See [Frigate setup and verification](docs/FRIGATE.md) before upgrading an existing system. Older images can still print a single source.
 
 ⏳ Frigate on a *different* machine needs a login on the stream. Not built yet.
 
@@ -212,7 +212,7 @@ Mac extras in `~/.welcome-local/`: an empty file `debug-bluetooth` gives a detai
 | 🖥 Page | The interface, on `127.0.0.1:1987` only | `ui/` |
 | 🧠 Controller (Rust) | Setup, pairing, release, recovery | `src/` |
 | 🎬 Media engine | [go2rtc](https://github.com/AlexxIT/go2rtc) with small patches | `patches/go2rtc/` |
-| 🔊 Enhanced audio | FFmpeg + [DeepFilterNet](docs/CAMERA-NOISE-FILTER.md) | `build/ffmpeg/`, `vendor-src/compact-audio/`, `patches/deepfilternet/` |
+| 🔊 Enhanced audio | FFmpeg + [DeepFilterNet](https://github.com/Rikorose/DeepFilterNet) | `build/ffmpeg/`, `vendor-src/compact-audio/`, `patches/deepfilternet/` |
 | 📡 Bluetooth helper | Python (Linux), Swift (Mac) | `scripts/platform/`, `helper-macos/` |
 | 🗝 Data folder | Camera keys, owner-only, backed up before any removal | your home folder |
 

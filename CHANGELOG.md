@@ -1,8 +1,12 @@
 # Changelog
 
+## Frigate integration, unreleased
+
+- Use DeepFilterNet for enhanced cameras. Generate independent H.264 and audio sources from one template in the CLI and web panel. The Compose overlay preloads enhanced streams. Loopback listeners can share a port number with Frigate on another address. [Setup and checks](docs/FRIGATE.md).
+
 ## Unreleased (0.1.30-preview)
 
-- **DeepFilterNet is the enhanced-audio filter again.** The custom camera-noise filter let one camera's whine at about 5.6 kHz through, which sounded like a cricket. DeepFilterNet removes it on every unit. Voices stay clear; other sounds such as a cricket or breaking glass are turned down too. Saved recipes from 0.1.25 to 0.1.29 move over at startup, including ones with changed settings. AAC for iPhone and iPad, the louder gain and the smaller FFmpeg stay. The Linux image is 34.9 MB installed (25.6 MB before).
+- **DeepFilterNet is the enhanced-audio filter again.** The custom camera-noise filter let one camera's whine at about 5.6 kHz through, which sounded like a cricket. DeepFilterNet suppressed it on the tested cameras. Voices stay clear; other sounds such as a cricket or breaking glass are turned down too. Saved recipes from 0.1.25 to 0.1.29 move over at startup, including ones with changed settings. AAC for iPhone and iPad, the louder gain and the smaller FFmpeg stay. The Linux image is 34.9 MB installed (25.6 MB before).
 
 ## 0.1.29-preview
 

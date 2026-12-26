@@ -267,3 +267,10 @@ identity and packet timing, then WebRTC reception. Go race tests cover
 split relay delivery and cleanup. The synthetic speech comparison still
 shows different peaks. No production switch to native audio is approved
 by these tests.
+
+## DeepFilterNet and Frigate
+
+The Rust tests check independent video and audio sources, one recorder,
+original-only fallback, shared port numbers, and preservation of custom
+preloads. Run `cargo test --locked` and rebuild the UI after editing the
+template. Repeat the [media checks](FRIGATE.md) on real streams.

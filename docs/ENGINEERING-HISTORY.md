@@ -800,3 +800,12 @@ Reused the TLS digest library in a controller patch, evaluated a smaller
 single convolution kernel, and fixed descriptor cleanup in an experimental
 plugin build. The independent native packet processor and split video
 path remain prototypes. See OPTIMIZATIONS.md for measurements.
+
+## 2026-12-26 — Frigate defaults
+
+A short single-source test passed before sustained recording showed timestamp
+errors. A video-only original source could also launch without usable audio.
+The reliable setup keeps the enhanced stream ready and separates video and
+audio downstream. The CLI and web panel share the source template. A port
+probe now checks the actual loopback binding when another service publishes
+RTSP on a different address. The media dependencies remain unchanged.
