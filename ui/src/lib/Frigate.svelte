@@ -1,5 +1,6 @@
 <script>
   import { app } from './store.svelte.js';
+  import split from '../../../src/frigate-enhanced.yaml.in?raw';
   let { cam } = $props();
   let copied = $state('');
 
@@ -7,16 +8,16 @@
   const rtsp = $derived(app.ports ? app.ports.rtsp : 8554);
   const original = $derived(`rtsp://${host}:${rtsp}/${cam.name}_local`);
   const enhanced = $derived(`rtsp://${host}:${rtsp}/${cam.name}_enhanced`);
-  const main = $derived(cam.enhanced ? enhanced : original);
+  const sources = $derived(cam.enhanced ? split.trimEnd().replaceAll('{url}', enhanced) : `      - ${original}`);
 
   const yaml = $derived(`go2rtc:
   streams:
     ${cam.name}:
-      - ${main}
+${sources}
 
 cameras:
   ${cam.name}:
-    ffmpeg:
+    ffmpeg:${cam.enhanced ? '\n      output_args:\n        record: preset-record-generic-audio-copy' : ''}
       inputs:
         - path: rtsp://127.0.0.1:8554/${cam.name}
           input_args: preset-rtsp-restream

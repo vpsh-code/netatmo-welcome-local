@@ -801,49 +801,11 @@ single convolution kernel, and fixed descriptor cleanup in an experimental
 plugin build. The independent native packet processor and split video
 path remain prototypes. See OPTIMIZATIONS.md for measurements.
 
-## 2026-12-15 — Ambient self-noise engine
+## 2026-12-26 — Frigate defaults
 
-Reference archives (`netatmo-fourier`, `welcome-hybrid`, `welcome-ground-truth`, `netatmo-speech-results`,
-`welcome-pulse`) were extracted into a scratch directory outside Git and treated as research. The reference
-scorer was reproduced first (scores match `scores.csv` to 1e-12; Entrance quiet 0.934291, Living Room 0.823950).
-It counts the whole background, real room sounds included, as noise, and its 8 Hz bins are not available to a
-16 ms streaming engine, so Ambient is not expected to reach those figures and does not.
-
-Built `audio/natural.c`, the page, the stream recipes and the monitoring units, then deployed to the two
-cameras on the Frigate host beside the existing streams. Defects found and fixed along the way:
-
-- The page's A/B view and "hear what is removed" were silent: they play over MP4, which carries AAC, and the
-  camera's own Opus is not offered there. A/B Original is now `<camera>_natural_original`, the same path with the
-  filter bypassed (same delay, codec and gain), and `_natural_removed` also offers AAC.
-- 2026-12-16: after listening, the defaults were changed to a 30 dB cut limit, a 1.5 times noise over-estimate and
-  a deeper, wider tone cut (see `AMBIENT-VALIDATION.md`). Both fingerprints reloaded unchanged; the engine
-  restarted in about two seconds.
-- 2026-12-16 08:25 to 08:36 UTC: the throb canceller used `atan2f` and `hypotf`, which bind to glibc 2.43 and 2.35
-  symbol versions, so the plugin did not load in the image (glibc 2.41) and both `_natural` streams were down, and
-  the learners stopped, for about eleven minutes. Voice Focus, Original and Frigate were unaffected. I had not
-  loaded the plugin in the image before shipping. Now `build-natural.sh` refuses a plugin that needs anything newer
-  than glibc 2.34, and `package-natural.sh` loads both plugins inside the built image and removes the tag if either
-  fails (checked against the broken build). The 0.1.30 Frigate stream restarts today matched my restarts of the engine:
-  no disconnect of the Voice Focus restream was logged between 21:33 and 07:49.
-- 2026-12-16: "Hear what is removed" is offered for Voice Focus as well as Ambient and hidden on Original. The
-  FFmpeg in the image cannot subtract one signal from another, so a second descriptor in the Ambient library does it
-  (see `AMBIENT-VALIDATION.md`). Headphone listening showed the 24 Hz throb and the hiss still audible, so the
-  noise over-estimate went to 2.0; the Living Room then lost loud-speech quality to the deeper tone cut at 1.7 kHz,
-  so tone cuts below 3.5 kHz keep the gentle shape.
-- 2026-12-16: the Living Room's learning panel showed no statistics. The plugin reads its camera id with `+ 0.5`,
-  which a 32-bit float cannot hold from 2^23 up, so an odd id (Living Room's) was rounded up and the engine wrote
-  its files under another name than the page read. Ids are now made even above 2^23 before they enter the recipe;
-  the Living Room's learned fingerprint kept its file and was not lost.
-- The saved profile was never reloaded after a restart: its checksum covered the trailing struct padding.
-  It now covers `offsetof(Profile, crc)`. Earlier "restart" results had not used the saved profile and were rerun.
-- A higher high-pass cost waveform fidelity at +20 dB (12 Hz kept, higher values trade it for quiet-room gain).
-- The reference Wiener formula barely cut noise-only bins; the engine uses decision-directed a priori SNR.
-- A confidence mapping that scaled the gain linearly was too weak; the dB depth is scaled instead.
-- `log10f` linked against glibc 2.43 and would not start in the image (glibc 2.41); replaced by `logf`.
-- Ring overflow when ffmpeg ran faster than real time dropped 623,616 samples into the learner as one
-  stretch; a gap now resets the learner only.
-- Recreating the container left the engine unstarted: the controller's port check bound `0.0.0.0`, so a
-  container port published on the LAN address (Frigate's 8554 for Home Assistant) counted as "occupied".
-  Frigate's watchdog logged both Netatmo cameras down from 21:09:17 to 21:11:16 UTC (about two minutes), and Frigate
-  recordings were interrupted for that time. Later redeploys restarted only `local`, about three seconds each. The check is now
-  loopback-only for the API and RTSP ports. The 0.1.30 container had the same latent fault.
+A short single-source test passed before sustained recording showed timestamp
+errors. A video-only original source could also launch without usable audio.
+The reliable setup keeps the enhanced stream ready and separates video and
+audio downstream. The CLI and web panel share the source template. A port
+probe now checks the actual loopback binding when another service publishes
+RTSP on a different address. The media dependencies remain unchanged.

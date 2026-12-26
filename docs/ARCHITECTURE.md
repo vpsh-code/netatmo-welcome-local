@@ -8,6 +8,8 @@ cloud API or proprietary application.
 
 ## Media pipeline
 
+[Frigate](FRIGATE.md) takes H.264 and DeepFilterNet audio from separate readers of the enhanced stream. The Frigate overlay adds missing preloads at startup. Other installs can save one per camera.
+
 Physical Netatmo camera
   -> authenticated HomeKit connection
   -> encrypted local media transport
@@ -16,9 +18,6 @@ Physical Netatmo camera
   -> DeepFilterNet noise removal (see CAMERA-NOISE-FILTER.md)
   -> enhanced stream
   -> browser, RTSP consumers or virtual Apple Home camera
-
-The three audio versions (Original, Ambient, Voice Focus) and how each is made are drawn in
-[Audio architecture](AUDIO-ARCHITECTURE.md).
 
 ## Onboarding
 

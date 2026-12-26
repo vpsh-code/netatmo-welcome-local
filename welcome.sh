@@ -4,11 +4,8 @@
 #   ./welcome.sh --url            print the private link to the page (it is not shown anywhere else)
 #   ./welcome.sh --open           open the page in this computer's browser
 #   ./welcome.sh --status         is it running, which version, which cameras
-#   ./welcome.sh --ambient on     add the Ambient and Voice Focus listening options to every camera (restarts Welcome)
-#   ./welcome.sh --ambient off    take them away again (what was learned is kept)
 #   ./welcome.sh --start | --stop | --update | --doctor | --pair [pair.sh options]
-# Optional environment: WELCOME_NAME (container name, default welcome-local), WELCOME_ENGINE (docker or podman),
-# WELCOME_TZ (POSIX time zone for the quiet-night window, for example CET-1CEST,M3.5.0,M10.5.0/3).
+# Optional environment: WELCOME_NAME (container name, default welcome-local), WELCOME_ENGINE (docker or podman).
 set -uo pipefail
 cd "$(dirname -- "$0")"
 os=$(uname -s)
@@ -40,16 +37,6 @@ app() {
   else "$engine" exec "$name" /opt/netatmo-welcome-local/netatmo-local --data-dir "$datadir" "$@"; fi
 }
 
-# The time zone rule for the quiet-night window (01:00 to 04:00 local). WELCOME_TZ wins; otherwise the full rule
-# (with summer time) is read from this computer's zone file. A computer on UTC gives nothing: the engine then keeps
-# whatever zone it already has instead of being reset to UTC.
-posix_tz() {
-  [ -n "${WELCOME_TZ:-}" ] && { say "$WELCOME_TZ"; return; }
-  local r; r=$(tail -n1 /etc/localtime 2>/dev/null | tr -d '\r')
-  case "$r" in UTC0|UTC|GMT0|"") return 0 ;; esac
-  case "$r" in [A-Za-z\<]*[0-9]*) say "$r" ;; esac
-}
-
 cmd=${1:-help}; [ $# -gt 0 ] && shift
 case "$cmd" in
   --url|-u|url)
@@ -69,17 +56,6 @@ case "$cmd" in
     else say "Running: container $name ($("$engine" inspect -f '{{.Config.Image}}' "$name" 2>/dev/null))"; fi
     say "Page: http://127.0.0.1:1987/   (the private link: ./welcome.sh --url)"
     say "Cameras:"; app status 2>/dev/null | sed 's/^/  /' || say "  (could not read the list)" ;;
-  --ambient)
-    locate; [ "$how" = container ] || die "Ambient and Voice Focus need the container install on Linux."
-    case "${1:-}" in
-      on)  tz=$(posix_tz)
-           say "Adding the listening options${tz:+ (quiet-night window: $tz)}..."
-           if [ -n "$tz" ]; then app natural-enable --tz "$tz"; else app natural-enable; fi || die "That did not work; nothing was restarted."
-           "$engine" restart "$name" >/dev/null && say "Welcome restarted. Cameras reconnect in a few seconds; reload the page. Learning needs a few hours and gets better over days." ;;
-      off) app natural-disable || die "That did not work; nothing was restarted."
-           "$engine" restart "$name" >/dev/null && say "Taken away. What it learned stays on disk, so turning it on again continues where it left off." ;;
-      *)   die "Use: ./welcome.sh --ambient on   or   ./welcome.sh --ambient off" ;;
-    esac ;;
   --start|start)
     if [ "$os" != Darwin ] && [ -n "$engine" ] && "$engine" ps -a --format '{{.Names}}' 2>/dev/null | grep -qx welcome-local-local-1 && [ -z "${WELCOME_NAME:-}" ]; then
       "$engine" start welcome-local-local-1 >/dev/null && say "Started welcome-local-local-1 (the Compose setup). Use docker compose to change it."
@@ -91,5 +67,5 @@ case "$cmd" in
   --update|update) exec ./update.sh "$@" ;;
   --doctor|doctor) exec ./doctor.sh "$@" ;;
   --pair|pair) exec ./pair.sh "$@" ;;
-  help|--help|-h|*) sed -n '2,11p' "$0"; [ "$cmd" = help ] || [ "$cmd" = --help ] || [ "$cmd" = -h ] || exit 2 ;;
+  help|--help|-h|*) sed -n '2,8p' "$0"; [ "$cmd" = help ] || [ "$cmd" = --help ] || [ "$cmd" = -h ] || exit 2 ;;
 esac
