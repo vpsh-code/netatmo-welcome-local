@@ -200,15 +200,30 @@ fn frigate_lines(
 ) -> Result<()> {
     let host = f.host.clone().unwrap_or_else(|| "127.0.0.1".to_owned());
     let port = f.port.map(u64::from).unwrap_or(rtsp);
+    writeln!(out, "go2rtc:\n  streams:")?;
     for (name, enhanced) in cams {
-        let stream = if *enhanced {
-            format!("{name}_enhanced")
+        let base = format!("rtsp://{host}:{port}/{name}");
+        writeln!(out, "    {name}:")?;
+        if *enhanced {
+            let sources = include_str!("frigate-enhanced.yaml.in")
+                .replace("{url}", &format!("{base}_enhanced"));
+            write!(out, "{sources}")?;
         } else {
-            format!("{name}_local")
-        };
+            writeln!(out, "      - {base}_local")?;
+        }
+    }
+    writeln!(out, "cameras:")?;
+    for (name, enhanced) in cams {
+        writeln!(out, "  {name}:\n    ffmpeg:")?;
+        if *enhanced {
+            writeln!(
+                out,
+                "      output_args:\n        record: preset-record-generic-audio-copy"
+            )?;
+        }
         writeln!(
             out,
-            "\n  go2rtc:\n    streams:\n      {name}: rtsp://{host}:{port}/{stream}\n  cameras:\n    {name}:\n      ffmpeg:\n        inputs:\n          - path: rtsp://127.0.0.1:8554/{name}\n            input_args: preset-rtsp-restream\n            roles: [detect, record]"
+            "      inputs:\n        - path: rtsp://127.0.0.1:8554/{name}\n          input_args: preset-rtsp-restream\n          roles: [detect, record]"
         )?;
     }
     Ok(())
@@ -816,6 +831,39 @@ mod tests {
     }
 
     #[test]
+    fn frigate_keeps_h264_out_of_the_audio_converter() {
+        let mut out = Vec::new();
+        frigate_lines(
+            &mut out,
+            &[("door".into(), true), ("room".into(), false)],
+            8554,
+            &Frigate::default(),
+        )
+        .unwrap();
+        let yaml: serde_yaml::Value = serde_yaml::from_slice(&out).unwrap();
+        let streams = &yaml["go2rtc"]["streams"];
+        let door = streams["door"].as_sequence().unwrap();
+        assert_eq!(door.len(), 2);
+        assert_eq!(door[0], "rtsp://127.0.0.1:8554/door_enhanced?video");
+        assert_eq!(
+            door[1],
+            "ffmpeg:rtsp://127.0.0.1:8554/door_enhanced?audio=opus#audio=aac#audio=opus#raw=-max_interleave_delta 20000 -flush_packets 1 -muxdelay 0"
+        );
+        assert_eq!(streams["room"][0], "rtsp://127.0.0.1:8554/room_local");
+        let ffmpeg = &yaml["cameras"]["door"]["ffmpeg"];
+        assert_eq!(ffmpeg["inputs"].as_sequence().unwrap().len(), 1);
+        assert_eq!(
+            ffmpeg["output_args"]["record"],
+            "preset-record-generic-audio-copy"
+        );
+        assert!(
+            yaml["cameras"]["room"]["ffmpeg"]
+                .get("output_args")
+                .is_none()
+        );
+    }
+
+    #[test]
     fn show_prints_the_chosen_address_and_the_enhanced_stream() {
         let (client, _) = fake(cams());
         let mut out = Vec::new();
@@ -831,7 +879,7 @@ mod tests {
         assert!(
             String::from_utf8(out)
                 .unwrap()
-                .contains("door: rtsp://172.18.0.1:18554/door_enhanced")
+                .contains("rtsp://172.18.0.1:18554/door_enhanced?video")
         );
     }
 }
